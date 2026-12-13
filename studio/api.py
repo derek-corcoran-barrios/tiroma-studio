@@ -442,6 +442,13 @@ def create_app(root: Path | None = None, *, sample: bool = True, background: boo
     if (WEB / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="web-assets")
 
+    @app.get("/THIRD_PARTY_NOTICES.txt")
+    def licenses():
+        path = WEB / "THIRD_PARTY_NOTICES.txt"
+        if not path.exists():
+            raise HTTPException(404)
+        return FileResponse(path, media_type="text/plain")
+
     @app.get("/")
     def index():
         if not (WEB / "index.html").exists():

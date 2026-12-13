@@ -1,6 +1,7 @@
 import io
 import json
 import shutil
+import subprocess
 import zipfile
 from pathlib import Path
 
@@ -234,3 +235,15 @@ def test_inkspine_numbered_chapters_bind_cast_notes_relationships_and_arcs(clien
     assert chapter["meta"]["threads"] == [arc["id"]]
     assert project["relationships"][0]["to"] == docks["id"]
     assert next(row for row in project["nodes"].values() if row["kind"] == "task")["title"] == "Research ferry designs"
+
+
+@pytest.mark.skipif(not shutil.which("pandoc"), reason="Pandoc is optional")
+def test_export_pdf_without_tex(client):
+    if b"typst" not in subprocess.check_output(["pandoc", "--list-output-formats"], timeout=8).splitlines():
+        pytest.skip("Pandoc does not support Typst")
+    base = universe(client)
+    node(client, base, "The Crossing", text="Tiróma’s ferry and @pilot.[^1]\n\n***\n\n[^1]: A cartographer’s note.")
+    response = client.post(base + "/export", json={"format": "pdf", "paper": "letter"})
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF-")

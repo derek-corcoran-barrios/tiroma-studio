@@ -80,7 +80,7 @@ The editor saves as you type. Wait for **Saved locally** at the bottom of the ed
 
 ### Export a manuscript
 
-The **Export** workspace previews an entire manuscript, a book, or an individual document. Markdown export is built in. Install Pandoc for HTML, Word, EPUB, and PDF. Direct PDF generation needs `pdflatex`; you can also print the preview to PDF from your browser. The initial export supports title, author, table of contents, and PDF page size.
+The **Export** workspace previews an entire manuscript, a book, or an individual document. Markdown export is built in. Install Pandoc for HTML, Word, EPUB, and PDF. PDF generation uses Pandoc 3.1 or later and Tiróma Studio’s included PDF engine. You can also print the preview to PDF from your browser. The initial export supports title, author, table of contents, and PDF page size.
 
 ## Development
 

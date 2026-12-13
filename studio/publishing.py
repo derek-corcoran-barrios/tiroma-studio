@@ -5,7 +5,9 @@ import mimetypes
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -103,16 +105,25 @@ def convert(text: str, format: str, title: str, author: str, toc: bool, paper: s
         return text.encode()
     if not shutil.which("pandoc"):
         raise StudioError("Install Pandoc to generate this export format.", 503)
-    if format == "pdf" and not shutil.which("pdflatex"):
-        raise StudioError("PDF export needs Pandoc and pdflatex. The export preview can also be printed to PDF in your browser.", 503)
+    if format == "pdf":
+        if find_spec("typst") is None:
+            raise StudioError("Install Tiróma Studio’s PDF dependency to generate PDF files.", 503)
+        try:
+            supported = subprocess.check_output(["pandoc", "--list-output-formats"], timeout=8).splitlines()
+        except (OSError, subprocess.SubprocessError) as error:
+            raise StudioError("Pandoc is unavailable for PDF export.", 503) from error
+        if b"typst" not in supported:
+            raise StudioError("PDF export requires Pandoc 3.1 or later. Print preview also offers a PDF from your browser.", 503)
     with tempfile.TemporaryDirectory(prefix="tiroma-export-") as directory_name:
         directory = Path(directory_name)
         output = directory / f"manuscript.{format}"
-        target = "latex" if format == "pdf" else format
+        rendered = directory / "manuscript.typ" if format == "pdf" else output
+        target = "typst" if format == "pdf" else format
         args = ["pandoc", "--from", "json", "--to", target, "--standalone",
-                "--metadata", "title=" + title, "--metadata", "author=" + author, "--output", str(output)]
+                "--metadata", "title=" + title, "--metadata", "author=" + author, "--output", str(rendered)]
         if format == "pdf":
-            args.extend(["--pdf-engine=pdflatex", "--variable", f"papersize={paper}"])
+            page_name = "us-letter" if paper == "letter" else "a4"
+            args.extend(["--variable", f"papersize={page_name}", "--variable", "mainfont=Libertinus Serif"])
         if toc:
             args.append("--toc")
         try:
@@ -120,7 +131,7 @@ def convert(text: str, format: str, title: str, author: str, toc: bool, paper: s
             # installed Word and EPUB stylesheets. Give the writer a sanitized AST
             # and only stage checked project-owned image paths in the working directory.
             parsed = subprocess.run(
-                ["pandoc", "--sandbox", "--from", "markdown-raw_html-raw_tex-yaml_metadata_block",
+                ["pandoc", "--sandbox", "--from", "markdown-raw_html-raw_tex-raw_attribute-yaml_metadata_block-citations",
                  "--to", "json"],
                 cwd=directory, input=text.encode(), check=True, capture_output=True, timeout=30,
             )
@@ -129,6 +140,13 @@ def convert(text: str, format: str, title: str, author: str, toc: bool, paper: s
             stage_images(document["blocks"], asset_root, directory, format)
             subprocess.run(args, cwd=directory, input=json.dumps(document).encode(), check=True,
                            capture_output=True, timeout=90)
+            if format == "pdf":
+                # Compile inside the temporary export directory with a bounded lifetime.
+                subprocess.run([
+                    sys.executable, "-c",
+                    "import sys, typst; typst.compile(sys.argv[1], output=sys.argv[2], root=sys.argv[3], format='pdf')",
+                    str(rendered), str(output), str(directory),
+                ], cwd=directory, check=True, capture_output=True, timeout=90)
             return output.read_bytes()
         except (subprocess.SubprocessError, FileNotFoundError) as error:
-            raise StudioError(f"Pandoc could not create the {format.upper()} export.", 422) from error
+            raise StudioError(f"Tiróma Studio could not create the {format.upper()} export.", 422) from error

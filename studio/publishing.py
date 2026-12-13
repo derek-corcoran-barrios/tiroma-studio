@@ -42,6 +42,8 @@ def manuscript(library: Library, universe: str, selection: str | None, *, output
     title = chosen["title"] if chosen else project["title"]
     chapters = []
     for node in toc:
+        if node is not chosen and node["meta"].get("include_in_export") is False:
+            continue
         text = library.document(universe, node["id"])["text"]
         text = LINKS.sub(lambda m: m[0].split("|", 1)[-1][:-2] if "|" in m[0] else
                          project["nodes"].get(m[1], {}).get("title", m[1]), text)

@@ -197,3 +197,40 @@ def test_export_embeds_local_images_and_ignores_external_resources(client):
     assert "https://example.test/remote.png" not in html
     markdown = client.post(base + "/export", json={"format": "md"}).text
     assert f"assets/{asset['path']}" in markdown
+
+
+def test_inkspine_numbered_chapters_bind_cast_notes_relationships_and_arcs(client):
+    source = {
+        ".inkspine/series.json": '{"name":"Winter Reach"}',
+        ".inkspine/books/01-reach/book.json": json.dumps({"chapters": [
+            {"id": "renamed-chapter", "order": 2, "title": "Afterward", "status": "revising",
+             "pov": "the-pilot", "cast_locations": ["docks"], "target_word_count": 700},
+            {"id": "opening", "order": 1, "title": "First Crossing", "status": "final"},
+        ]}),
+        "books/01-reach/manuscript/02-ferry.md": "The pilot returned.",
+        "books/01-reach/manuscript/01-opening.md": "The pilot departed.",
+        "characters/the-pilot.md": "Keeper of the western ferry.",
+        ".inkspine/characters/the-pilot.json": json.dumps({"name": "The Pilot", "slug": "the-pilot",
+            "relationships": [{"kind": "Inhabits", "target_slug": "docks"}]}),
+        "locations/docks.md": "A town on the northern shore.",
+        ".inkspine/locations/docks.json": '{"name":"Docks","slug":"docks"}',
+        "notes/research.md": "# Research ferry designs\n",
+        ".inkspine/notes/research.json": '{"todo":true,"done":false}',
+        ".inkspine/arcs/ferry.json": json.dumps({"title": "Ferry", "beats": [
+            {"title": "Returns", "placement": {"book_id": "01-reach", "chapter_id": "renamed-chapter"}},
+        ]}),
+    }
+    response = client.post("/api/import", files={"files": ("winter.inkspine", zip_bytes(source))})
+    assert response.status_code == 200, response.text
+    project = response.json()["project"]
+    pilot = next(row for row in project["nodes"].values() if row["title"] == "The Pilot")
+    docks = next(row for row in project["nodes"].values() if row["title"] == "Docks")
+    chapter = next(row for row in project["nodes"].values() if row["title"] == "Afterward")
+    arc = next(row for row in project["nodes"].values() if row["kind"] == "thread")
+    assert chapter["meta"]["pov"] == pilot["id"]
+    assert chapter["meta"]["location"] == docks["id"]
+    assert chapter["meta"]["goal"] == 700
+    assert chapter["meta"]["status"] == "Revising"
+    assert chapter["meta"]["threads"] == [arc["id"]]
+    assert project["relationships"][0]["to"] == docks["id"]
+    assert next(row for row in project["nodes"].values() if row["kind"] == "task")["title"] == "Research ferry designs"

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 import shutil
 import stat
@@ -18,10 +19,11 @@ MAX_FILES = 12000
 MARKDOWN = {".md", ".markdown", ".txt"}
 PANDOC_INPUTS = {".docx": "docx", ".epub": "epub", ".html": "html", ".htm": "html"}
 INK_CATEGORIES = {
-    "characters": "Characters", "locations": "Places", "lore": "Historical events",
+    "characters": "Characters", "locations": "Places", "lore": "Lore",
     "factions": "Factions and organizations",
 }
 CACHE_DIRS = {".git", ".writing-app", "__MACOSX"}
+DRAFT_STATUS = {"planned": "Outline", "draft": "Draft", "revising": "Revising", "final": "Final", "cut": "Cut"}
 
 
 def safe_path(name: str) -> PurePosixPath:
@@ -100,6 +102,33 @@ def headings(text: str) -> list[tuple[int, str]]:
     return result
 
 
+def named(data: dict, *keys: str) -> str | None:
+    return next((data[key] for key in keys if isinstance(data.get(key), str) and data[key].strip()), None)
+
+
+def strings(values) -> list[str]:
+    return [value for value in values if isinstance(value, str)] if isinstance(values, list) else []
+
+
+def objects(values) -> list[dict]:
+    return [value for value in values if isinstance(value, dict)] if isinstance(values, list) else []
+
+
+def chapter_metadata(path: Path, chapters: list[dict]) -> dict:
+    filename = {path.name.casefold(), path.stem.casefold()}
+    for entry in chapters:
+        for field in ("file", "filename", "path", "slug", "id"):
+            value = named(entry, field)
+            if value and PurePosixPath(value).name.casefold() in filename:
+                return entry
+    prefix = re.match(r"^(\d+)[ _.-]+", path.stem)
+    if prefix:
+        same_order = [chapter for chapter in chapters if str(chapter.get("order")) == str(int(prefix[1]))]
+        if len(same_order) == 1:
+            return same_order[0]
+    return {}
+
+
 def import_project(library: Library, source: Path, title: str = "", *, new_copy: bool = True) -> tuple[dict, list[str]]:
     with tempfile.TemporaryDirectory(prefix=".tiroma-tmp-", dir=library.projects) as work:
         building = Path(work) / "universe"
@@ -148,7 +177,7 @@ def import_project(library: Library, source: Path, title: str = "", *, new_copy:
             library.publish(root, project)
             return project, ["Restored as a local universe."]
         series_json = maybe_json(root / ".inkspine" / "series.json")
-        project = fresh_manifest(title or series_json.get("title") or series_json.get("name") or human_title(source))
+        project = fresh_manifest(title or named(series_json, "title", "name") or human_title(root if source.is_dir() else source))
         recognized: set[Path] = set()
         messages = []
 
@@ -167,50 +196,117 @@ def import_project(library: Library, source: Path, title: str = "", *, new_copy:
 
         series = None
         if (root / "books").is_dir() or (root / "manuscript").is_dir():
-            series = insert_node(project, project["title"], "series", None)
+            source_metadata = root / ".inkspine"
+            entries = {}
+            outgoing = []
+            for folder, category in INK_CATEGORIES.items():
+                for path in sorted((root / folder).rglob("*.md"), key=sort_path):
+                    info = maybe_json(source_metadata / folder / path.relative_to(root / folder).with_suffix(".json"))
+                    aliases = info.get("aliases", info.get("alternativeNames", []))
+                    project["categories"].setdefault(category, [])
+                    entry = item(path, "entry", None, {
+                        "category": category, "inkspine": info,
+                        "aliases": strings(aliases), "tags": strings(info.get("tags")),
+                        "summary": named(info, "description"),
+                    }, named(info, "name", "title"))
+                    for name in {path.stem, entry["title"], named(info, "slug"), *entry["meta"]["aliases"]} - {None}:
+                        entries.setdefault((folder, name.casefold()), set()).add(entry["id"])
+                    outgoing.append((folder, entry, info))
+
+            def resolve(name: str | None, folder: str | None = None) -> str | None:
+                if not name:
+                    return None
+                if folder:
+                    matches = entries.get((folder, name.casefold()), set())
+                else:
+                    matches = set().union(*(ids for (_, label), ids in entries.items() if label == name.casefold()))
+                return next(iter(matches)) if len(matches) == 1 else None
+
+            seen_edges = set()
+
+            def relate(source_id: str | None, target_id: str | None, kind: str) -> None:
+                identity = (source_id, target_id, kind.casefold())
+                if source_id and target_id and source_id != target_id and identity not in seen_edges:
+                    seen_edges.add(identity)
+                    project["relationships"].append({"id": uid(), "from": source_id, "to": target_id, "type": kind,
+                                                     "directed": True, "start": None, "end": None, "book": "", "culture": ""})
+
+            for folder, entry, info in outgoing:
+                for edge in objects(info.get("relationships")):
+                    target = resolve(named(edge, "target_slug", "target_name"))
+                    relate(entry["id"], target, named(edge, "kind", "type") or "Related to")
+                if folder == "factions":
+                    for member in objects(info.get("members")):
+                        relate(resolve(named(member, "slug")), entry["id"], "Member of")
+
+            series = insert_node(project, project["title"], "series", None, {"inkspine": series_json})
             manuscript_roots = sorted((root / "books").iterdir(), key=sort_path) if (root / "books").is_dir() else [root]
+            source_chapters = {}
             for book_dir in manuscript_roots:
                 if not book_dir.is_dir():
                     continue
-                metadata = maybe_json(root / ".inkspine" / "books" / book_dir.name / "book.json")
-                book = insert_node(project, metadata.get("title") or metadata.get("name") or human_title(book_dir), "book", series["id"])
+                metadata = maybe_json(source_metadata / "books" / book_dir.name / "book.json")
+                book = insert_node(project, named(metadata, "title", "name") or human_title(book_dir), "book", series["id"],
+                                   {"inkspine": metadata, "goal": metadata.get("target_word_count")})
                 for name in ("front-matter", "manuscript", "back-matter"):
                     division = book
                     folder = book_dir / name
                     paths = sorted((p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in MARKDOWN), key=sort_path)
                     if paths and name != "manuscript":
                         division = insert_node(project, name.replace("-", " ").title(), "part", book["id"])
-                    chapter_meta = metadata.get("chapters", [])
+                    chapter_meta = metadata.get("chapters" if name == "manuscript" else name.replace("-", "_"), [])
                     if isinstance(chapter_meta, dict):
                         chapter_meta = [{"file": key, **value} for key, value in chapter_meta.items() if isinstance(value, dict)]
-                    if not isinstance(chapter_meta, list):
-                        chapter_meta = []
+                    chapter_meta = objects(chapter_meta)
                     for path in paths:
-                        info = next((entry for entry in chapter_meta if isinstance(entry, dict) and any(
-                            isinstance(entry.get(field), str) and PurePosixPath(entry[field]).name in {path.name, path.stem}
-                            for field in ("file", "filename", "path", "slug")
-                        )), {})
-                        fields = {"inkspine": info}
-                        for field in ("status", "synopsis", "summary", "pov"):
-                            if isinstance(info.get(field), str):
-                                fields["synopsis" if field == "summary" else field] = info[field]
-                        node = item(path, "chapter" if name == "manuscript" else "section", division["id"], fields,
-                                    info.get("title") if isinstance(info.get("title"), str) else None)
+                        info = chapter_metadata(path, chapter_meta)
+                        pov = named(info, "pov")
+                        locations = [place for row in strings(info.get("cast_locations")) if (place := resolve(row, "locations"))]
+                        people = [person for row in strings(info.get("cast_characters")) if (person := resolve(row, "characters"))]
+                        fields = {"inkspine": info, "synopsis": named(info, "summary", "synopsis"),
+                                  "notes": named(info, "notes"), "purpose": named(info, "goal"),
+                                  "status": DRAFT_STATUS.get(named(info, "status"), named(info, "status")),
+                                  "pov": resolve(pov, "characters") or pov, "present": people,
+                                  "goal": info.get("target_word_count"), "location": locations[0] if locations else None,
+                                  "date": " · ".join(str(info[key]) for key in ("story_time_day", "story_time_time") if info.get(key) is not None),
+                                  "include_in_export": info.get("include_in_export", True)}
+                        node = item(path, "chapter" if name == "manuscript" else "section", division["id"], fields, named(info, "title"))
                         if info.get("status") == "cut":
                             node["archived"] = True
-            for folder, category in INK_CATEGORIES.items():
+                        if info.get("id"):
+                            source_chapters.setdefault((book_dir.name, str(info["id"])), []).append(node["id"])
+
+            for path in sorted((source_metadata / "arcs").glob("*.json"), key=sort_path):
+                info = maybe_json(path)
+                label = named(info, "title", "name") or human_title(path)
+                beats = objects(info.get("beats"))
+                thread = insert_node(project, label, "thread", None, {
+                    "status": "Resolved" if info.get("status") in {"resolved", "complete", "completed"} else "Open",
+                    "inkspine": info,
+                })
+                details = [named(beat, "title", "name") for beat in beats]
+                if any(details):
+                    atomic_write(building / "text" / f"{thread['id']}.md", "\n".join(f"- {line}" for line in details if line).encode())
+                for beat in beats:
+                    place = beat.get("placement")
+                    if not isinstance(place, dict):
+                        continue
+                    chapter_key = named(place, "chapter_id")
+                    candidates = source_chapters.get((named(place, "book_id"), chapter_key), [])
+                    if not candidates and chapter_key:
+                        candidates = [chapter for (_, stored), ids in source_chapters.items() if stored == chapter_key for chapter in ids]
+                    if len(candidates) == 1:
+                        scene_fields = project["nodes"][candidates[0]]["meta"]
+                        linked = scene_fields.setdefault("threads", [])
+                        if thread["id"] not in linked:
+                            linked.append(thread["id"])
+
+            for folder in ("ideas", "notes"):
                 for path in sorted((root / folder).rglob("*.md"), key=sort_path):
-                    info = maybe_json(root / ".inkspine" / folder / path.relative_to(root / folder).with_suffix(".json"))
-                    aliases = info.get("aliases", info.get("alternativeNames", []))
-                    tags = info.get("tags", [])
-                    item(path, "entry", None, {
-                        "category": category, "inkspine": info,
-                        "aliases": [x for x in aliases if isinstance(x, str)] if isinstance(aliases, list) else [],
-                        "tags": [x for x in tags if isinstance(x, str)] if isinstance(tags, list) else [],
-                    }, next((info[k] for k in ("name", "title") if isinstance(info.get(k), str)), None))
-            for path in sorted((root / "ideas").rglob("*.md"), key=sort_path):
-                item(path, "note", None, {"inbox": True})
-            messages.append("InkSpine originals, images, and source metadata are in imports/original. Recognized chapters and worldbuilding notes are ready to edit.")
+                    info = maybe_json(source_metadata / folder / path.relative_to(root / folder).with_suffix(".json"))
+                    item(path, "task" if info.get("todo") else "note", None,
+                         {"inbox": True, "done": bool(info.get("done")), "inkspine": info}, named(info, "title"))
+            messages.append("InkSpine chapters and worldbuilding are ready to edit. Source files, images, and sidecars are preserved in imports/original.")
         text_files = sorted((p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in MARKDOWN
                              and p not in recognized and not any(part.startswith(".") for part in p.relative_to(root).parts)), key=sort_path)
         if text_files and series:
@@ -252,7 +348,7 @@ def import_project(library: Library, source: Path, title: str = "", *, new_copy:
         elif not series and single_name and suffix in {".csv", ".json"}:
             try:
                 raw = source.read_text(encoding="utf-8-sig")
-                rows = list(csv.DictReader(io.StringIO(raw))) if suffix == ".csv" else __import__("json").loads(raw)
+                rows = list(csv.DictReader(io.StringIO(raw))) if suffix == ".csv" else json.loads(raw)
                 if isinstance(rows, dict):
                     rows = rows.get("entries", [rows])
                 if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):

@@ -7,11 +7,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from .indexing import LINKS
+from .indexing import LINKS, names
 from .storage import Library, StudioError, manuscript_nodes
 
 FORMATS = {
@@ -20,6 +21,42 @@ FORMATS = {
 }
 ASSET_IMAGE = re.compile(r"(!\[[^\]\n]*\]\()([^\s()]+)")
 SUPPORTED_IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+
+# Ignore Markdown code and existing wiki links while looking for legacy @ tags.
+AT_REFERENCES = re.compile(
+    r"^ {0,3}(?P<fence>(?P<fence_char>[`~])(?P=fence_char){2,})[^\r\n]*\r?\n"
+    r"[\s\S]*?(?:^ {0,3}(?P=fence)(?P=fence_char)*[ \t]*(?=\r?$)|\Z)"
+    r"|(?<!`)(?P<ticks>`+)(?!`)[\s\S]*?(?<!`)(?P=ticks)(?!`)"
+    r"|\[\[[^\]\n]+\]\]"
+    r"|(?<![\w./@\\:%+-])@(?P<handle>[\w-]+)(?![\w-]|\.\w)",
+    re.MULTILINE,
+)
+
+
+def export_handles(project: dict) -> dict[str, str]:
+    candidates: dict[str, dict[str, str]] = {}
+    for term, entries in names(project).items():
+        for entry in entries:
+            imported = entry["meta"].get("inkspine")
+            slug = imported.get("slug") if isinstance(imported, dict) else None
+            for label in (term, slug):
+                if isinstance(label, str):
+                    handle = re.sub(r"[^\w-]+", "-", unicodedata.normalize("NFC", label.casefold())).strip("-")
+                    if handle:
+                        candidates.setdefault(handle, {})[entry["id"]] = entry["title"]
+    return {handle: next(iter(matches.values())) for handle, matches in candidates.items() if len(matches) == 1}
+
+
+def render_export_mentions(text: str, handles: dict[str, str]) -> str:
+    if "@" not in text or not handles:
+        return text
+
+    def replace(match: re.Match) -> str:
+        handle = match["handle"]
+        title = handles.get(unicodedata.normalize("NFC", handle.casefold())) if handle else None
+        return re.sub(r"([\\`*_\[\]<>])", r"\\\1", title) if title is not None else match[0]
+
+    return AT_REFERENCES.sub(replace, text)
 
 
 def export_image(node: dict, url: str) -> str:
@@ -43,10 +80,12 @@ def manuscript(library: Library, universe: str, selection: str | None, *, output
         toc.insert(0, chosen)
     title = chosen["title"] if chosen else project["title"]
     chapters = []
+    handles = export_handles(project)
     for node in toc:
         if node is not chosen and node["meta"].get("include_in_export") is False:
             continue
         text = library.document(universe, node["id"])["text"]
+        text = render_export_mentions(text, handles)
         text = LINKS.sub(lambda m: m[0].split("|", 1)[-1][:-2] if "|" in m[0] else
                          project["nodes"].get(m[1], {}).get("title", m[1]), text)
         if text.strip():

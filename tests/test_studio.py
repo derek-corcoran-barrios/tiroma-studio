@@ -247,3 +247,29 @@ def test_export_pdf_without_tex(client):
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "application/pdf"
     assert response.content.startswith(b"%PDF-")
+
+
+def test_export_resolves_unique_at_mentions_without_changing_markdown(client):
+    base = universe(client)
+    node(client, base, "The Pilot", "entry", meta={
+        "aliases": ["Ferryman", "Guide"], "inkspine": {"slug": "canal-captain"},
+    })
+    node(client, base, "The Cartographer", "entry", meta={"aliases": ["Guide"]})
+    source = (
+        "They greeted @canal-captain, @The-Pilot, and @ferryman.\n\n"
+        "The invitation said @guide or @unknown. Email @ferryman.example or hello@ferryman.com.\n\n"
+        "Inline code: `@ferryman`.\n\n"
+        "```text\n"
+        "@ferryman\n"
+        "```\n"
+    )
+    chapter = node(client, base, "Crossing", text=source)
+    preview = client.get(base + "/preview").json()["text"]
+    exported = client.post(base + "/export", json={"format": "md"}).text
+    for result in (preview, exported):
+        assert "They greeted The Pilot, The Pilot, and The Pilot." in result
+        assert "@guide or @unknown" in result
+        assert "@ferryman.example or hello@ferryman.com" in result
+        assert "`@ferryman`" in result
+        assert "```text\n@ferryman\n```" in result
+    assert client.get(base + f"/nodes/{chapter}/text").json()["text"] == source

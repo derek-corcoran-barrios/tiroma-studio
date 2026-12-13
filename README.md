@@ -4,11 +4,11 @@ Tiróma Studio is a local-first writing and worldbuilding workspace for novels a
 
 ## Start Tiróma Studio
 
-Install Python 3.11 or later. The [v0.2.0 release](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/tag/v0.2.0) includes a Python package with the browser interface already built. Download the `.whl` file and install it in a virtual environment. For example, on Linux or macOS:
+Install Python 3.11 or later. The [v0.2.1 release](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/tag/v0.2.1) includes a Python package with the browser interface already built. Download the `.whl` file and install it in a virtual environment. For example, on Linux or macOS:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install ./tiroma_studio-0.2.0-py3-none-any.whl
+.venv/bin/python -m pip install ./tiroma_studio-0.2.1-py3-none-any.whl
 .venv/bin/python -m studio --open
 ```
 
@@ -80,7 +80,7 @@ The editor saves as you type. Wait for **Saved locally** at the bottom of the ed
 
 ### Export a manuscript
 
-The **Export** workspace previews an entire manuscript, a book, or an individual document. Markdown export is built in. Install Pandoc for HTML, Word, EPUB, and PDF. PDF generation uses Pandoc 3.1 or later and Tiróma Studio’s included PDF engine. You can also print the preview to PDF from your browser. The initial export supports title, author, table of contents, and PDF page size.
+The **Export** workspace previews an entire manuscript, a book, or an individual document. Markdown export is built in. Install Pandoc for HTML, Word, EPUB, and PDF. PDF generation uses Pandoc 3.1 or later and Tiróma Studio’s included PDF engine. You can also print the preview to PDF from your browser. Export supports title, author, table of contents, and PDF page size. Known `@tags` display the encyclopedia entry’s name in exported text, including tags imported from InkSpine.
 
 ## Development
 

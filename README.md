@@ -1,10 +1,22 @@
 # Tiróma Studio
 
-Tiróma Studio is a local-first writing and worldbuilding workspace for novels and series. It keeps prose in plain UTF-8 Markdown and project metadata in JSON. The app opens in a browser and runs on your computer. An account is optional only for a cloud backup service you choose.
+Tiróma Studio is a local-first writing and worldbuilding workspace for novels and series. It keeps prose in plain UTF-8 Markdown and project metadata in JSON. The app opens in a browser and runs on your computer. Writing, editing, import, and local backups work without an account.
 
 ## Start Tiróma Studio
 
-Install Git, Python 3.11 or later, and Node.js 22.12 or later. These steps install dependencies once. Writing and worldbuilding work offline afterward.
+Install Python 3.11 or later. The [v0.1.0 release](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/tag/v0.1.0) includes a Python package with the browser interface already built. Download the `.whl` file and install it in a virtual environment. For example, on Linux or macOS:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install ./tiroma_studio-0.1.0-py3-none-any.whl
+.venv/bin/python -m studio
+```
+
+Open [Tiróma Studio](http://127.0.0.1:8765) in your browser. The installer needs the internet to fetch Python dependencies. Writing and worldbuilding work offline after installation.
+
+### Build from GitHub source
+
+Install Git and Node.js 22.12 or later in addition to Python.
 
 ```sh
 git clone https://github.com/derek-corcoran-barrios/tiroma-studio.git

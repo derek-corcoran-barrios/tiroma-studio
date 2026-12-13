@@ -227,8 +227,8 @@ function App(){
           </details>
         </div>
         <div className="top-actions">
-          <button className="search-trigger" onClick={()=>setSearch(true)} disabled={!project}><Search size={16}/><span>Search</span><kbd>Ctrl K</kbd></button>
-          <button className="import-trigger" onClick={()=>setImporting(true)}><FileUp size={16}/><span>Import</span></button>
+          <button className="search-trigger" aria-label="Search" onClick={()=>setSearch(true)} disabled={!project}><Search size={16}/><span>Search</span><kbd>Ctrl K</kbd></button>
+          <button className="import-trigger" aria-label="Import" onClick={()=>setImporting(true)}><FileUp size={16}/><span>Import</span></button>
         </div>
       </header>
       {(error||notice)&&<div className={'notice app-notice '+(error?'error':'')} role={error?'alert':'status'}><span>{error||notice}</span><IconButton label="Dismiss notice" onClick={()=>{setError('');setNotice('');}}><X size={15}/></IconButton></div>}

@@ -36,6 +36,9 @@ test('use the binder on a narrow screen', async ({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto('/');
   await expect(page.getByRole('textbox',{name:'Document title'})).toBeVisible();
+  await page.locator('.universe-menu > summary').click();
+  await page.getByRole('button',{name:'The Tidebound Chronicles',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Document title'})).toHaveValue('The Bells of Vael');
   await page.getByRole('button',{name:'Toggle manuscript outline'}).click();
   await page.getByRole('button',{name:'A Debt of Salt',exact:true}).click();
   await expect(page.getByRole('textbox',{name:'Document title'})).toHaveValue('A Debt of Salt');

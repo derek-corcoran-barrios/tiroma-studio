@@ -182,3 +182,18 @@ def test_optional_cloud_backup_is_append_only(tmp_path, monkeypatch):
     assert len(calls) == 1
     assert calls[0][1:5] == ["copy","--immutable","--checksum","--include"]
     assert calls[0][-1] == f"gdrive:Writing backups/{key}"
+
+
+@pytest.mark.skipif(not shutil.which("pandoc"), reason="Pandoc is optional")
+def test_export_embeds_local_images_and_ignores_external_resources(client):
+    import base64
+
+    pixel = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0uUAAAAASUVORK5CYII=")
+    base = universe(client)
+    asset = client.post(base + "/assets", files={"file": ("lake.png", pixel)}).json()
+    node(client, base, "Lake", text=f"![Lake](assets/{asset['path']})\n\n![External](https://example.test/remote.png)")
+    html = client.post(base + "/export", json={"format": "html"}).text
+    assert "data:image/png;base64," in html
+    assert "https://example.test/remote.png" not in html
+    markdown = client.post(base + "/export", json={"format": "md"}).text
+    assert f"assets/{asset['path']}" in markdown

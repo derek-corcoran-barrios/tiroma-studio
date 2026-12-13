@@ -11,7 +11,7 @@ export function Workspace({title,action,children}:{title:string;action?:ReactNod
   return <section className="workspace"><header className="between workspace-heading"><h1>{title}</h1>{action}</header>{children}</section>;
 }
 export function Collection({project,section,go,add,refresh}:{project:Project;section:string;go:(id:string)=>void;add:(kind:string,category?:string)=>void;refresh:()=>Promise<void>}) {
-  const [,setError]=useState('');
+  const [error,setError]=useState('');
   const [query,setQuery]=useState('');
   const [category,setCategory]=useState('');
   const [template,setTemplate]=useState(false);
@@ -30,6 +30,7 @@ export function Collection({project,section,go,add,refresh}:{project:Project;sec
       {!workbench&&!character&&<select aria-label="Filter category" value={category} onChange={e=>setCategory(e.target.value)}><option value="">All categories</option>{Object.keys(project.categories).map(k=><option key={k}>{k}</option>)}</select>}
       <label className="line"><input type="checkbox" checked={includeArchived} onChange={e=>setArchived(e.target.checked)}/>Include archive</label>
     </div>
+    {error&&<p role="alert" className="form-error">{error}</p>}
     {!items.length?<Empty title={workbench?'Your workbench is clear':'No matching entries'}/>:<div className="card-grid">{items.map(node=><article key={node.id} className="surface item-card">
       <span className="eyebrow">{node.archived?'Archived':node.meta.category||(node.kind==='task'?(node.meta.done?'Completed task':'Open task'):'Inbox')}</span>
       <button className="plain card-title" onClick={()=>go(node.id)}>{node.title}<ChevronRight size={17}/></button>

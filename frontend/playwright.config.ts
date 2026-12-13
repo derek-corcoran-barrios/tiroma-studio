@@ -1,10 +1,12 @@
 import {defineConfig} from '@playwright/test';
-import {mkdtempSync} from 'node:fs';
+import {existsSync,mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const storage = mkdtempSync(join(tmpdir(),'tiroma-playwright-'));
-const python = process.env.TIROMA_TEST_PYTHON || 'python';
+const venv = fileURLToPath(new URL(process.platform==='win32'?'../.venv/Scripts/python.exe':'../.venv/bin/python',import.meta.url));
+const python = process.env.TIROMA_TEST_PYTHON || (existsSync(venv)?venv:'python');
 export default defineConfig({
   testDir:'./tests',
   fullyParallel:false,

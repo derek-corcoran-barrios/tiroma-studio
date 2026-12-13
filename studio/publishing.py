@@ -1,9 +1,13 @@
 """Build ordered Markdown and convert it with locally installed tools."""
+import base64
+import json
+import mimetypes
 import re
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from .indexing import LINKS
 from .storage import Library, StudioError, manuscript_nodes
@@ -12,9 +16,24 @@ FORMATS = {
     "md": "text/markdown", "html": "text/html", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "epub": "application/epub+zip", "pdf": "application/pdf",
 }
+ASSET_IMAGE = re.compile(r"(!\[[^\]\n]*\]\()([^\s()]+)")
+SUPPORTED_IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 
 
-def manuscript(library: Library, universe: str, selection: str | None) -> tuple[str, str]:
+def export_image(node: dict, url: str) -> str:
+    if url.startswith("/api/universes/"):
+        match = re.fullmatch(r"/api/universes/[a-f0-9-]+/(assets|original)/(.+)", url)
+        if match:
+            return f"/{match[1]}/{match[2]}"
+    if url.startswith("assets/"):
+        return "/" + url
+    source = node["meta"].get("import_path")
+    if source and not re.match(r"^(?:/|[A-Za-z][A-Za-z0-9+.-]*:)", url):
+        return f"/original/{str(Path(source).parent).replace(chr(92), '/')}/{url}"
+    return url
+
+
+def manuscript(library: Library, universe: str, selection: str | None, *, output: str = "preview") -> tuple[str, str]:
     project = library.load(universe)
     chosen = library.node(project, selection) if selection else None
     toc = manuscript_nodes(project, selection)
@@ -30,32 +49,84 @@ def manuscript(library: Library, universe: str, selection: str | None) -> tuple[
             if not re.match(r"^\s*#{1,6}\s+", text):
                 level = 2 if node["kind"] in {"scene", "section"} else 1
                 text = "#" * level + " " + node["title"].replace("\n", " ") + "\n\n" + text
+            if output not in {"md", "preview"}:
+                text = ASSET_IMAGE.sub(lambda match: match[1] + export_image(node, match[2]), text)
+            elif output == "preview":
+                def preview_image(match: re.Match) -> str:
+                    url = export_image(node, match[2])
+                    if url.startswith(("/assets/", "/original/")):
+                        url = f"/api/universes/{universe}" + url
+                    return match[1] + url
+
+                text = ASSET_IMAGE.sub(preview_image, text)
             chapters.append(text.rstrip())
     return title, "\n\n".join(chapters) + "\n" if chapters else ""
 
 
-def convert(text: str, format: str, title: str, author: str, toc: bool, paper: str) -> bytes:
+def stage_images(value, asset_root: Path, directory: Path, format: str) -> None:
+    if isinstance(value, list):
+        for child in value:
+            stage_images(child, asset_root, directory, format)
+    if not isinstance(value, dict):
+        return
+    if value.get("t") == "Image":
+        _, alt, target = value["c"]
+        url = target[0]
+        path = unquote(urlsplit(url).path) if url.startswith(("/assets/", "/original/")) else ""
+        candidates = {
+            "/assets/": asset_root / "assets",
+            "/original/": asset_root / "imports" / "original",
+        }
+        for prefix, root in candidates.items():
+            if not url.startswith(prefix):
+                continue
+            source = (root / path[len(prefix):]).resolve()
+            if source.is_relative_to(root.resolve()) and source.is_file() and source.suffix.lower() in SUPPORTED_IMAGES:
+                if format == "html":
+                    media = mimetypes.guess_type(source.name)[0] or "application/octet-stream"
+                    target[0] = f"data:{media};base64," + base64.b64encode(source.read_bytes()).decode()
+                    return
+                if format != "pdf" or source.suffix.lower() in {".png", ".jpg", ".jpeg"}:
+                    destination = directory / f"image-{len(list(directory.glob('image-*')))}{source.suffix}"
+                    shutil.copyfile(source, destination)
+                    target[0] = destination.name
+                    return
+        value.update(t="Span", c=[["", [], []], alt])
+    for child in value.values():
+        stage_images(child, asset_root, directory, format)
+
+
+def convert(text: str, format: str, title: str, author: str, toc: bool, paper: str, asset_root: Path) -> bytes:
     if format == "md":
         return text.encode()
     if not shutil.which("pandoc"):
         raise StudioError("Install Pandoc to generate this export format.", 503)
     if format == "pdf" and not shutil.which("pdflatex"):
         raise StudioError("PDF export needs Pandoc and pdflatex. The export preview can also be printed to PDF in your browser.", 503)
-    with tempfile.TemporaryDirectory(prefix="tiroma-export-") as directory:
-        output = Path(directory) / f"manuscript.{format}"
+    with tempfile.TemporaryDirectory(prefix="tiroma-export-") as directory_name:
+        directory = Path(directory_name)
+        output = directory / f"manuscript.{format}"
         target = "latex" if format == "pdf" else format
-        args = ["pandoc", "--from", "markdown-raw_html-raw_tex", "--to", target, "--standalone",
+        args = ["pandoc", "--from", "json", "--to", target, "--standalone",
                 "--metadata", "title=" + title, "--metadata", "author=" + author, "--output", str(output)]
-        if format != "pdf":
-            args.append("--sandbox")
-        else:
-            # LaTeX accepts neither raw TeX nor user-chosen image files from this local export.
-            text = re.sub(r"!\[[^\]\n]*\]\([^\n]*?\)", "", text)
+        if format == "pdf":
             args.extend(["--pdf-engine=pdflatex", "--variable", f"papersize={paper}"])
         if toc:
             args.append("--toc")
         try:
-            subprocess.run(args, cwd=directory, input=text.encode(), check=True, capture_output=True, timeout=90)
+            # Package-manager builds of Pandoc need filesystem access to their
+            # installed Word and EPUB stylesheets. Give the writer a sanitized AST
+            # and only stage checked project-owned image paths in the working directory.
+            parsed = subprocess.run(
+                ["pandoc", "--sandbox", "--from", "markdown-raw_html-raw_tex-yaml_metadata_block",
+                 "--to", "json"],
+                cwd=directory, input=text.encode(), check=True, capture_output=True, timeout=30,
+            )
+            document = json.loads(parsed.stdout)
+            document["meta"] = {}
+            stage_images(document["blocks"], asset_root, directory, format)
+            subprocess.run(args, cwd=directory, input=json.dumps(document).encode(), check=True,
+                           capture_output=True, timeout=90)
             return output.read_bytes()
         except (subprocess.SubprocessError, FileNotFoundError) as error:
             raise StudioError(f"Pandoc could not create the {format.upper()} export.", 422) from error

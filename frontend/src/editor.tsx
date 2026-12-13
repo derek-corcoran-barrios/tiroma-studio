@@ -118,9 +118,10 @@ function useDraft(p:Project, item:Item, onSaved:()=>void) {
 }
 
 function mediaPath(p:Project,item:Item|undefined, url:string) {
+  if (url.startsWith('assets/')) return endpoint(p,'/'+url);
   if (url.startsWith('/api/universes/')) {
-    const match = url.match(/^\/api\/universes\/[a-f0-9-]+\/assets\/(.*)$/);
-    if (match) return endpoint(p,'/assets/'+match[1]);
+    const match = url.match(/^\/api\/universes\/[a-f0-9-]+\/(assets|original)\/(.*)$/);
+    if (match) return endpoint(p,'/'+match[1]+'/'+match[2]);
   }
   if (/^(https?:|data:|\/|#|[a-z]+:)/i.test(url)) return url;
   const source = item?.meta.import_path;
@@ -181,7 +182,12 @@ export function Writer({project,item,go,actions,focus,setFocus,context,toggleCon
   const rich = mode === 'write' && !source;
   const cursorKey = 'cursor:'+project.id+':'+item.id;
   const editor = useEditor({
-    extensions:[StarterKit,Image,Markdown],
+    extensions:[StarterKit,Image.extend({
+      renderHTML({HTMLAttributes}) {
+        const src = mediaPath(project,item,String(HTMLAttributes.src||''));
+        return ['img',{...HTMLAttributes,src:src.startsWith('/api/universes/')?src:undefined}];
+      },
+    }),Markdown],
     content:'',
     editorProps:{attributes:{class:'prose-editor','aria-label':'Rich text manuscript'}},
     onUpdate:({editor}) => {
@@ -260,9 +266,10 @@ export function Writer({project,item,go,actions,focus,setFocus,context,toggleCon
     if (!file) return;
     const data = new FormData(); data.append('file',file);
     try {
-      const result = await api<{url:string}>(endpoint(project,'/assets'),'POST',data);
-      if (rich) editor?.chain().focus().setImage({src:result.url,alt:file.name}).run();
-      else insert('!['+file.name.replace(/[\[\]]/g,'')+']('+result.url+')\n');
+      const result = await api<{path:string}>(endpoint(project,'/assets'),'POST',data);
+      const path='assets/'+encodeURIComponent(result.path);
+      if (rich) editor?.chain().focus().setImage({src:path,alt:file.name}).run();
+      else insert('!['+file.name.replace(/[\[\]]/g,'')+']('+path+')\n');
     } catch(error) {setFileError(String(error));}
   }
   function rename() {

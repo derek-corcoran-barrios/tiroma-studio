@@ -12,3 +12,6 @@ data/
 *.tiroma
 *.sqlite3*
 .DS_Store
+build/
+dist/
+*.egg-info/

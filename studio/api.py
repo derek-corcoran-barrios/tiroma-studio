@@ -7,16 +7,15 @@ import mimetypes
 import os
 import re
 import tempfile
-from collections import Counter
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .drive import copy_backups, drive_status
@@ -399,8 +398,8 @@ def create_app(root: Path | None = None, *, sample: bool = True, background: boo
 
     @app.post("/api/universes/{key}/export")
     def publish(key: str, data: Export):
-        title, text = manuscript(library, key, data.selection)
-        output = convert(text, data.format, data.title.strip() or title, data.author, data.toc, data.paper)
+        title, text = manuscript(library, key, data.selection, output=data.format)
+        output = convert(text, data.format, data.title.strip() or title, data.author, data.toc, data.paper, library.folder(key))
         return Response(output, media_type=FORMATS[data.format], headers=download(f"{data.title.strip() or title}.{data.format}"))
 
     @app.get("/api/universes/{key}/preview")

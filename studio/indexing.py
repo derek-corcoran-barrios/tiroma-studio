@@ -15,9 +15,8 @@ def names(project: dict) -> dict[str, list[dict]]:
     for entry in project["nodes"].values():
         if entry["kind"] != "entry" or entry["archived"]:
             continue
-        for term in {entry["title"], *entry["meta"].get("aliases", [])}:
-            if term.strip():
-                terms.setdefault(term.casefold(), []).append(entry)
+        for term in {label.strip().casefold() for label in [entry["title"], *entry["meta"].get("aliases", [])] if label.strip()}:
+            terms.setdefault(term, []).append(entry)
     return terms
 
 

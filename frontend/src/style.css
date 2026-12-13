@@ -339,3 +339,19 @@ th {background:var(--panel);color:var(--accent)}
   .workspace,.export-preview {border:0!important;padding:0!important}
   .export-layout {display:block!important}
 }
+
+.naming-import {margin-bottom:16px}
+.naming-fields {border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(68px,.55fr);gap:10px}
+.naming-fields input,.naming-fields select {width:100%}
+.naming-options {flex-wrap:wrap}
+.naming-results {border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.naming-results h3 {margin:0}
+.naming-list {padding:0;margin:8px 0 0;list-style:none;overflow:auto;max-height:38vh}
+.naming-list li {border-top:1px solid var(--line);padding:7px 2px}
+.suggested-name {font:500 19px/1.2 var(--heading);overflow-wrap:anywhere;min-width:0}
+.naming-feedback {margin:9px 0 0}
+@media (max-width:640px) {
+  .naming-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .naming-list li {gap:6px}
+  .naming-list button {font-size:10px}
+}

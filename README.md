@@ -4,12 +4,12 @@ Tiróma Studio is a local-first writing and worldbuilding workspace for novels a
 
 ## Start Tiróma Studio
 
-Install Python 3.11 or later. The [v0.1.0 release](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/tag/v0.1.0) includes a Python package with the browser interface already built. Download the `.whl` file and install it in a virtual environment. For example, on Linux or macOS:
+Install Python 3.11 or later. The [v0.2.0 release](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/tag/v0.2.0) includes a Python package with the browser interface already built. Download the `.whl` file and install it in a virtual environment. For example, on Linux or macOS:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install ./tiroma_studio-0.1.0-py3-none-any.whl
-.venv/bin/python -m studio
+.venv/bin/python -m pip install ./tiroma_studio-0.2.0-py3-none-any.whl
+.venv/bin/python -m studio --open
 ```
 
 Open [Tiróma Studio](http://127.0.0.1:8765) in your browser. The installer needs the internet to fetch Python dependencies. Writing and worldbuilding work offline after installation.
@@ -25,7 +25,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -e ".[test]"
 npm --prefix frontend ci
 npm --prefix frontend run build
-.venv/bin/python -m studio
+.venv/bin/python -m studio --open
 ```
 
 Open [Tiróma Studio](http://127.0.0.1:8765) in your browser. The sample universe, *The Tidebound Chronicles*, opens on first run. Use the universe menu to create or open a project. Pass `--empty` on first launch to skip the sample.
@@ -65,6 +65,18 @@ Each universe has its own folder under the remote destination. The app uses an a
 **With a local Google Drive folder on macOS or Windows**
 
 Use `--mirror "/path/to/Google Drive/Tiróma Backups"` to copy completed archives to a folder managed by Drive for desktop. Keep the active library on a local disk. [Drive for desktop mirroring](https://support.google.com/drive/answer/13401938)
+
+### Generate character and place names
+
+Open **Workbench → Name generator**. Use **Import naming rules** to bring in one or more R or JSON naming banks. The Python importer reads literal `name_bank <- list(...)` definitions. It supports character prefixes or suffixes, optional naming patterns, place types, and the simpler `start` / `end` format. The app can generate names and import these tables without R installed.
+
+Generate a batch, copy it, or use **Create proposed entry** to put one name in the encyclopedia. Naming rules belong to the current universe and travel with its portable backups.
+
+### Reopen and save your projects
+
+Run `python -m studio --open` using the Python environment where you installed Tiróma Studio. It opens the local app in your regular browser. To reopen a library stored in a custom directory, use the same path each time with `--home "/path/to/library"`. The app uses that directory to find all its universes.
+
+The editor saves as you type. Wait for **Saved locally** at the bottom of the editor before closing it. The library stores your manuscript in `universes/<universe-id>/text/` and its metadata in `universe.json`. To take a copy elsewhere, open **Settings → Back up now**, then download the newest backup from the list. You can restore a `.tiroma` archive through **Import**.
 
 ### Export a manuscript
 

@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {ArrowRight, BookOpen, Check, ChevronRight, Download, FileText, GitBranch, ImagePlus, MapPin, Plus, Search, Upload, Waypoints} from 'lucide-react';
+import {ArrowRight, BookOpen, Check, ChevronRight, Download, FileText, GitBranch, ImagePlus, MapPin, Plus, Search, Shuffle, Upload, Waypoints} from 'lucide-react';
 import cytoscape from 'cytoscape';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {Dialog,Empty} from './components';
 import {Readable} from './editor';
+import {NameGenerator} from './naming';
 import {api,count,docPath,download,endpoint,ordered,saveBlob,states,type Doc,type Item,type Meta,type Project,type Revision} from './model';
 
 export function Workspace({title,action,children}:{title:string;action?:ReactNode;children:ReactNode}) {
@@ -15,6 +16,7 @@ export function Collection({project,section,go,add,refresh}:{project:Project;sec
   const [query,setQuery]=useState('');
   const [category,setCategory]=useState('');
   const [template,setTemplate]=useState(false);
+  const [naming,setNaming]=useState(false);
   const [templateError,setTemplateError]=useState('');
   const [includeArchived,setArchived]=useState(false);
   const workbench=section==='Workbench';
@@ -23,7 +25,7 @@ export function Collection({project,section,go,add,refresh}:{project:Project;sec
     (!character||n.meta.category==='Characters')&&(!category||n.meta.category===category)&&
     (n.title+' '+(n.meta.aliases||[]).join(' ')).toLowerCase().includes(query.toLowerCase()));
   return <Workspace title={section} action={<div className="line">
-    {!workbench&&<button onClick={()=>setTemplate(true)}>Categories</button>}
+    {workbench?<button onClick={()=>setNaming(true)}><Shuffle size={16}/> Name generator</button>:<button onClick={()=>setTemplate(true)}>Categories</button>}
     <button className="primary" onClick={()=>add(workbench?'note':'entry',character?'Characters':category||undefined)}><Plus size={16}/> {workbench?'Add note or task':'New entry'}</button>
   </div>}>
     <div className="filters"><label className="search-field"><Search size={16}/><input aria-label="Filter entries" placeholder={workbench?'Find a note or task':'Find an entry'} value={query} onChange={e=>setQuery(e.target.value)}/></label>
@@ -40,6 +42,7 @@ export function Collection({project,section,go,add,refresh}:{project:Project;sec
         try{await api(endpoint(project,'/nodes/'+node.id),'PATCH',{meta:{done:e.target.checked}});await refresh();}catch(error){setError((error as Error).message);}
       }}/>Done</label>}
     </article>)}</div>}
+    {naming&&<NameGenerator project={project} go={go} refresh={refresh} onClose={()=>setNaming(false)}/>}
     {template&&<Dialog title="Category and field template" onClose={()=>setTemplate(false)}>
       <form className="form" onSubmit={async e=>{
         e.preventDefault();const form=new FormData(e.currentTarget);try{

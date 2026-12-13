@@ -21,6 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .drive import copy_backups, drive_status
 from .importing import MAX_BYTES, MAX_FILES, import_project, safe_path
 from .indexing import backlinks, mentions, search
+from .naming import MAX_RULE_BYTES, MAX_RULE_FILES, NameRequest, generate, import_banks, options, read_bank
 from .publishing import FORMATS, convert, manuscript
 from .sample import seed
 from .storage import CANON, Library, StudioError, atomic_write, data_home, manuscript_nodes, uid, word_count
@@ -167,6 +168,10 @@ def create_app(root: Path | None = None, *, sample: bool = True, background: boo
     def studio_error(_: Request, error: StudioError):
         return JSONResponse({"detail": str(error), **error.extra}, status_code=error.status)
 
+    @app.get("/api/status")
+    def status():
+        return {"application": "Tiróma Studio", "library": str(library.root)}
+
     @app.get("/api/universes")
     def universes():
         return library.list()
@@ -186,6 +191,22 @@ def create_app(root: Path | None = None, *, sample: bool = True, background: boo
             project["title"] = data.title.strip() or project["title"]
             library.save_manifest(project)
             return project
+
+    @app.get("/api/universes/{key}/naming")
+    def naming_options(key: str):
+        return options(library.load(key))
+
+    @app.post("/api/universes/{key}/naming/import")
+    def import_naming_rules(key: str, files: list[UploadFile] = File(), replace: bool = Form(default=False)):
+        if len(files) > MAX_RULE_FILES:
+            raise StudioError(f"Choose at most {MAX_RULE_FILES} naming rules files at a time.", 413)
+        banks = [read_bank(file.filename or "", file.file.read(MAX_RULE_BYTES + 1)) for file in files]
+        names = import_banks(library, key, banks, replace=replace)
+        return {"traditions": names}
+
+    @app.post("/api/universes/{key}/naming/generate")
+    def generate_names(key: str, data: NameRequest):
+        return {"names": generate(library.load(key), data)}
 
     @app.post("/api/universes/{key}/nodes")
     def add(key: str, data: NodeInput):

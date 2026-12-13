@@ -6,7 +6,7 @@ import {api,canon,docPath,endpoint,manuscriptKinds,ordered,states,type Doc,type 
 export function Dialog({title,children,onClose,wide=false}:{title:string;children:ReactNode;onClose:()=>void;wide?:boolean}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(()=>{const dialog=ref.current;dialog?.showModal();return ()=>{dialog?.close();};},[]);
-  return <dialog ref={ref} className={wide?'dialog wide':'dialog'} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===ref.current)onClose();}}>
+  return <dialog ref={ref} aria-label={title} className={wide?'dialog wide':'dialog'} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===ref.current)onClose();}}>
     <div className="dialog-inner"><div className="between dialogue-title"><h2>{title}</h2><IconButton label="Close dialog" onClick={onClose}><X/></IconButton></div>{children}</div>
   </dialog>;
 }

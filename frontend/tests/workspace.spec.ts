@@ -46,3 +46,24 @@ test('use the binder on a narrow screen', async ({page})=>{
   await page.getByRole('button',{name:'Timeline',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Timeline'})).toBeVisible();
 });
+
+test('import naming rules and save a generated name as a proposal', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Workbench',exact:true}).click();
+  await page.getByRole('button',{name:'Name generator',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Name generator'});
+  await dialog.locator('input[type=file]').setInputFiles({
+    name:'traditions.R',mimeType:'text/plain',buffer:Buffer.from(
+      'name_bank <- list(Glens = list(start = c("Fal","Mez"), end = c("ara","ael")))'
+    ),
+  });
+  await expect(dialog.getByRole('combobox',{name:/^Tradition/})).toHaveValue('Glens');
+  await dialog.getByLabel('Count').fill('4');
+  await dialog.getByRole('button',{name:'Generate names'}).click();
+  const result=dialog.getByRole('listitem').filter({hasText:'Falara'});
+  await expect(result).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveCount(4);
+  await result.getByRole('button',{name:'Create proposed entry'}).click();
+  await expect(page.getByRole('textbox',{name:'Document title'})).toHaveValue('Falara');
+  await expect(page.getByText('Proposed idea',{exact:true})).toBeVisible();
+});

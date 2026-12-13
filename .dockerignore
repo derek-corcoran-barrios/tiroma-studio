@@ -1,0 +1,12 @@
+.git
+.venv
+.pytest_cache
+__pycache__
+frontend/node_modules
+frontend/test-results
+frontend/playwright-report
+studio/web
+data
+*.inkspine
+*.tiroma
+.env

@@ -1,0 +1,45 @@
+import {test, expect} from '@playwright/test';
+
+test('write and reload a local Markdown draft', async ({page})=>{
+  await page.goto('/');
+  await expect(page.getByRole('textbox',{name:'Document title'})).toHaveValue('The Bells of Vael');
+  await page.getByRole('button',{name:'Markdown',exact:true}).click();
+  const field=page.getByRole('textbox',{name:'Markdown manuscript'});
+  await expect(field).toContainText('The sea forgot');
+  const first=await field.inputValue();
+  await field.fill(first+'\n\nThe ferry waited.');
+  await expect(page.getByText('Saved locally',{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('textbox',{name:'Markdown manuscript'})).toContainText('The ferry waited.');
+  await page.getByRole('button',{name:'Reading mode'}).click();
+  await expect(page.getByText('The ferry waited.',{exact:true})).toBeVisible();
+});
+
+test('import Markdown, search it, and create a backup', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Import',exact:true}).click();
+  await page.getByRole('dialog').locator('input[type=file]').first().setInputFiles({
+    name:'incoming.md', mimeType:'text/markdown',buffer:Buffer.from('# Harbors\n\nThe Unmoored Library.\n\n# Eclipse\n\nTwo moons rose.'),
+  });
+  await page.getByRole('button',{name:'Import project',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Document title'})).toHaveValue('Harbors');
+  await page.getByRole('button',{name:/^Search/}).click();
+  await page.getByRole('textbox',{name:'Search terms'}).fill('Unmoored');
+  await expect(page.getByRole('dialog').getByRole('button',{name:/Harbors.*Unmoored/})).toBeVisible();
+  await page.getByRole('button',{name:'Close dialog'}).click();
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await page.getByRole('button',{name:'Back up now'}).click();
+  await expect(page.getByRole('status').getByText('Backup created.',{exact:true})).toBeVisible();
+});
+
+test('use the binder on a narrow screen', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');
+  await expect(page.getByRole('textbox',{name:'Document title'})).toBeVisible();
+  await page.getByRole('button',{name:'Toggle manuscript outline'}).click();
+  await page.getByRole('button',{name:'A Debt of Salt',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Document title'})).toHaveValue('A Debt of Salt');
+  await page.getByRole('button',{name:'Toggle navigation'}).click();
+  await page.getByRole('button',{name:'Timeline',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Timeline'})).toBeVisible();
+});

@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {
   Archive, ArrowDownToLine, ArrowRight, BookOpen, CalendarRange, ChevronDown, ChevronRight, CircleCheck,
   Copy, Feather, FileText, FileUp, FolderInput, Globe2, History, LayoutDashboard, LibraryBig, ListTree,
-  Map, Menu, MoreHorizontal, Network, PanelLeft, PanelRight, Plus, Search, Settings2, StickyNote, UsersRound, X,
+  Map, Menu, Moon, MoreHorizontal, Network, PanelLeft, PanelRight, Plus, Search, Settings2, StickyNote, Sun, UsersRound, X,
 } from 'lucide-react';
 import '@fontsource-variable/dm-sans';
 import '@fontsource/fraunces/400.css';
@@ -108,7 +108,15 @@ function App(){
     }
     void init();
   },[]);
-  useEffect(()=>{document.documentElement.dataset.theme=theme;remember('theme',theme);},[theme]);
+  useEffect(()=>{
+    document.documentElement.dataset.theme=theme;
+    remember('theme',theme);
+    if(theme==='light'||theme==='parchment')remember('day-theme',theme);
+  },[theme]);
+  function toggleNightMode(){
+    const dayTheme=store<string>('day-theme','parchment');
+    setTheme(theme==='dark'?(dayTheme==='light'?'light':'parchment'):'dark');
+  }
   useEffect(()=>{
     function keyboard(e:KeyboardEvent){
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setSearch(x=>!x);}
@@ -182,6 +190,7 @@ function App(){
       if(matchMedia('(max-width: 1180px)').matches)setMobileContext(x=>!x);
       else setContext(x=>!x);
     }} onSaved={()=>setPulse(x=>x+1)} onRename={title=>void patch(item.id,{title}).catch(report)}
+    onDescribe={summary=>patch(item.id,{meta:{summary}})}
     actions={<details className="document-actions"><summary className="icon-button" aria-label="Document actions"><MoreHorizontal size={19}/></summary><div className="popover">
       {page!=='Manuscript'&&<button className="plain result" onClick={()=>navigate(page)}><ChevronRight size={15}/>Back to {page.toLowerCase()}</button>}
       <button className="plain result" onClick={()=>{setRevision(undefined);setPage('Revision');}}><History size={15}/>Version history</button>
@@ -227,6 +236,9 @@ function App(){
           </details>
         </div>
         <div className="top-actions">
+          <IconButton label="Night mode" active={theme==='dark'} pressed={theme==='dark'} onClick={toggleNightMode}>
+            {theme==='dark'?<Sun/>:<Moon/>}
+          </IconButton>
           <button className="search-trigger" aria-label="Search" onClick={()=>setSearch(true)} disabled={!project}><Search size={16}/><span>Search</span><kbd>Ctrl K</kbd></button>
           <button className="import-trigger" aria-label="Import" onClick={()=>setImporting(true)}><FileUp size={16}/><span>Import</span></button>
         </div>

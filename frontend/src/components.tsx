@@ -121,7 +121,7 @@ export function Inspector({item,project,patch,go,onClose}:{item:Item;project:Pro
       {entry&&<div className="context-block"><h3>Backlinks</h3>{references.length?references.map((ref,i)=><button key={i} className="plain backref" onClick={()=>go(ref.id)}><b>{ref.title} · line {ref.line}</b><span>{ref.excerpt}</span></button>):<p className="muted">No references yet.</p>}</div>}
       {entry&&<div className="context-block"><h3>Relationships</h3>{project.relationships.filter(x=>x.from===item.id||x.to===item.id).map(edge=>{
         const target=project.nodes[edge.from===item.id?edge.to:edge.from];
-        return target&&<button className="plain backref" key={edge.id} onClick={async()=>setRelated({item:target,text:(await api<Doc>(docPath(project,target.id))).text})}>{edge.type} · {target.title}</button>;
+        return target&&<button className="plain backref" key={edge.id} onClick={async()=>setRelated({item:target,text:(await api<Doc>(docPath(project,target.id))).text.trim() || target.meta.summary || ''})}>{edge.type} · {target.title}</button>;
       })}{related&&<div className="snippet"><Readable project={project} text={related.text.slice(0,250)}/><button onClick={()=>go(related.item.id)}>Open {related.item.title}</button></div>}</div>}
       <div className="context-block"><button className="secondary full" onClick={()=>setEditing(true)}>Edit details</button></div>
     </div>:<form className="inspector-form" onSubmit={submit}>
@@ -136,7 +136,6 @@ export function Inspector({item,project,patch,go,onClose}:{item:Item;project:Pro
         <Field label="Category"><select name="category" defaultValue={item.meta.category}>{Object.keys(project.categories).map(k=><option key={k}>{k}</option>)}</select></Field>
         <Field label="Aliases, separated by commas"><input name="aliases" defaultValue={(item.meta.aliases||[]).join(', ')}/></Field>
         <Field label="Tags, separated by commas"><input name="tags" defaultValue={(item.meta.tags||[]).join(', ')}/></Field>
-        {area('Short description','summary')}
         <Field label="Canon status"><select name="canon" defaultValue={item.meta.canon||''}><option value="">Unset</option>{canon.map(c=><option key={c}>{c}</option>)}</select></Field>
         {input('Canon source','source')}
         {item.meta.category==='Characters'&&<>{input('Birth position','birth_order','number')}{input('Death position','death_order','number')}</>}

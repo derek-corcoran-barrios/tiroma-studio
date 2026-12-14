@@ -145,7 +145,7 @@ export function Settings({project,theme,onTheme,openImport,rename}:{project:Proj
   const path=endpoint(project,'/backup');
   useEffect(()=>{void api<BackupInfo>(path).then(setBackup).catch(e=>setStatus(e.message));},[path]);
   return <Workspace title="Settings"><div className="settings-grid">
-    <article className="surface form"><h2>Appearance</h2><div className="theme-picker">{['parchment','light','dark'].map(x=><button className={'theme-option '+x+(theme===x?' selected':'')} onClick={()=>onTheme(x)} key={x}><span>Aa</span>{x}</button>)}</div></article>
+    <article className="surface form"><h2>Appearance</h2><div className="theme-picker">{['parchment','light','dark'].map(x=><button className={'theme-option '+x+(theme===x?' selected':'')} onClick={()=>onTheme(x)} aria-pressed={theme===x} key={x}><span aria-hidden="true">Aa</span>{x==='dark'?'Night':x}</button>)}</div></article>
     <article className="surface form"><h2>Universe</h2><form className="line" onSubmit={async e=>{e.preventDefault();try{await rename(title);setStatus('Universe name saved.');}catch(e){setStatus((e as Error).message);}}}>
       <input value={title} onChange={e=>setTitle(e.target.value)} aria-label="Universe name" required maxLength={200}/><button>Save name</button></form>
       <button onClick={openImport}><FileUp size={16}/> Import or restore a universe</button></article>

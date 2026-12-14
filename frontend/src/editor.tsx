@@ -11,8 +11,8 @@ import DOMPurify from 'dompurify';
 import {marked} from 'marked';
 import {api, ApiError, count, docPath, endpoint, remember, store, type Doc, type Item, type Project} from './model';
 
-export function IconButton({label, children, onClick, active=false, disabled=false}:{label:string; children:ReactNode; onClick:()=>void; active?:boolean; disabled?:boolean}) {
-  return <button type="button" className={'icon-button'+(active?' active':'')} title={label} aria-label={label} onClick={onClick} disabled={disabled}>{children}</button>;
+export function IconButton({label, children, onClick, active=false, disabled=false, pressed}:{label:string; children:ReactNode; onClick:()=>void; active?:boolean; disabled?:boolean; pressed?:boolean}) {
+  return <button type="button" className={'icon-button'+(active?' active':'')} title={label} aria-label={label} aria-pressed={pressed} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 
 const advanced = /\[\[|\[\^|^---\s*$|^\|.*\|\s*$|^\s*<\/?[a-z!]|^\s*\[.*\]:\s+/im;
@@ -153,9 +153,10 @@ export function Readable({project,text,item}:{project:Project;text:string;item?:
 }
 
 type Mention = {term:string; start:number; end:number; ids:string[]};
-export function Writer({project,item,go,actions,focus,setFocus,context,toggleContext,onSaved,onRename}:{
+export function Writer({project,item,go,actions,focus,setFocus,context,toggleContext,onSaved,onRename,onDescribe}:{
   project:Project; item:Item; go:(id:string)=>void; actions:ReactNode; focus:boolean; setFocus:(value:boolean)=>void;
   context:boolean; toggleContext:()=>void; onSaved:()=>void; onRename:(title:string)=>void;
+  onDescribe:(summary:string)=>Promise<void>;
 }) {
   const draft = useDraft(project,item,onSaved);
   const {doc} = draft;
@@ -170,6 +171,13 @@ export function Writer({project,item,go,actions,focus,setFocus,context,toggleCon
   const [spacing,setSpacing] = useState(store('spacing',1.8));
   const [fileError,setFileError] = useState('');
   const [title,setTitle] = useState(item.title);
+  const [descriptionEdit,setDescriptionEdit] = useState<string|null>(null);
+  const [descriptionError,setDescriptionError] = useState('');
+  const [savingDescription,setSavingDescription] = useState(false);
+  const descriptionSaving = useRef(false);
+  const savedDescription = typeof item.meta.summary === 'string' ? item.meta.summary : '';
+  const description = descriptionEdit ?? savedDescription;
+  const descriptionDirty = description !== savedDescription;
   const ready = useRef(false);
   const editable = useRef<HTMLTextAreaElement>(null);
   const cursorRestored = useRef<string|null>(null);
@@ -272,6 +280,22 @@ export function Writer({project,item,go,actions,focus,setFocus,context,toggleCon
       else insert('!['+file.name.replace(/[\[\]]/g,'')+']('+path+')\n');
     } catch(error) {setFileError(String(error));}
   }
+  async function saveDescription() {
+    if (!descriptionDirty || descriptionSaving.current) return;
+    descriptionSaving.current = true;
+    setSavingDescription(true);
+    setDescriptionError('');
+    try {
+      await onDescribe(description);
+      setDescriptionEdit(null);
+    } catch (error) {
+      setDescriptionError((error as Error).message);
+    } finally {
+      descriptionSaving.current = false;
+      setSavingDescription(false);
+    }
+  }
+
   function rename() {
     if (title.trim() && title.trim() !== item.title) onRename(title.trim());
   }
@@ -316,6 +340,22 @@ export function Writer({project,item,go,actions,focus,setFocus,context,toggleCon
         <div className="paper-kicker">{item.kind==='chapter'?'Manuscript chapter':item.kind}</div>
         <input aria-label="Document title" className="paper-title" value={title} onChange={e=>setTitle(e.target.value)} onBlur={rename} onKeyDown={e=>{if(e.key==='Enter') e.currentTarget.blur();}}/>
         <div className="paper-rule"><span>✦</span></div>
+        {item.kind==='entry' && (mode==='read' ?
+          (description&&<section className="entry-description">
+            <h2>Short description</h2>
+            <p>{description}</p>
+          </section>) :
+          <section className="entry-description">
+            <label htmlFor="entry-description">Short description</label>
+            <div className="description-input" data-value={description}>
+              <textarea id="entry-description" value={description} readOnly={savingDescription}
+                onChange={event=>setDescriptionEdit(event.target.value)} onBlur={()=>void saveDescription()}/>
+            </div>
+            {descriptionError&&<p className="form-error" role="alert">{descriptionError}</p>}
+            {descriptionDirty&&<button type="button" className="secondary" disabled={savingDescription}
+              onClick={()=>void saveDescription()}>{savingDescription?'Saving description…':'Save description'}</button>}
+          </section>)}
+        {item.kind==='entry'&&(mode!=='read'||!!doc?.text.trim())&&<h2 className="entry-notes-heading">Entry notes</h2>}
         {doc && (mode==='read' ? <Readable project={project} text={doc.text} item={item}/> : source ?
           <textarea ref={editable} className="source-editor" aria-label="Markdown manuscript" spellCheck value={doc.text}
             onChange={e=>{draft.change(e.target.value); if(e.target.value.slice(0,e.target.selectionStart).endsWith('[[')) setQuery('');}}
@@ -328,13 +368,14 @@ export function Writer({project,item,go,actions,focus,setFocus,context,toggleCon
       <div className="between"><strong>Mentions in this document</strong><IconButton label="Close mentions" onClick={()=>setShowMentions(false)}><X/></IconButton></div>
       {!matches.length&&<p className="muted">Names and aliases from this universe will appear here.</p>}
       <div className="mention-list">{matches.map(m=><div key={m.start} className="mention"><span>{m.term.startsWith('[[')?project.nodes[m.ids[0]]?.title:m.term}</span>
-        {m.ids.map(id=><button key={id} onClick={async()=>{const found=project.nodes[id]; if(found) setSnippet({item:found,text:(await api<Doc>(docPath(project,id))).text});}}>{project.nodes[id]?.title}</button>)}
+        {m.ids.map(id=><button key={id} onClick={async()=>{const found=project.nodes[id]; if(found) setSnippet({item:found,text:(await api<Doc>(docPath(project,id))).text.trim() || found.meta.summary || ''});}}>{project.nodes[id]?.title}</button>)}
         {m.ids.length>1&&m.ids.map(id=><button key={'confirm'+id} onClick={()=>link(project.nodes[id],m)}>Link to {project.nodes[id]?.title}</button>)}</div>)}</div>
       {snippet&&<div className="snippet"><strong>{snippet.item.title}</strong><p>{snippet.text.slice(0,360)}</p><button onClick={()=>go(snippet.item.id)}>Open entry</button></div>}
     </div>}
     <footer className="editor-footer">
-      <span className={draft.message?'save-status muted':'save-status'}>{draft.message?<CircleAlert size={14}/>:<Check size={14}/>}
-        {draft.message || (doc?.pending?'Unsaved changes':'Saved locally')}</span>
+      <span className={draft.message||descriptionError?'save-status muted':'save-status'}>
+        {draft.message||descriptionError?<CircleAlert size={14}/>:<Check size={14}/>}
+        {draft.message || (savingDescription?'Saving…':doc?.pending||descriptionDirty?'Unsaved changes':'Saved locally')}</span>
       <span className="word-count">{count(doc?.text || '').toLocaleString()} words <b>·</b> {(doc?.text.length || 0).toLocaleString()} characters</span>
       <button className="plain small" onClick={()=>setShowMentions(!showMentions)}><MessageSquarePlus size={14}/> {matches.length} mentions</button>
       <details className="settings-pop"><summary title="Writing preferences">Aa</summary><div className="popover">

@@ -131,6 +131,17 @@ kbd {border:1px solid var(--line);border-radius:4px;padding:2px 4px;margin-left:
 .paper input.paper-title:focus {outline:0;box-shadow:0 1px var(--line)}
 .paper-rule {display:flex;align-items:center;gap:8px;color:var(--gold);margin:0 0 23px;font-size:13px}
 .paper-rule:after {content:"";width:64px;height:1px;background:var(--line)}
+.entry-description {margin-bottom:26px}
+.entry-description label,.entry-description h2,.entry-notes-heading {display:block;color:var(--quiet);font-size:12px;font-weight:700;margin:0 0 7px}
+.entry-description p:not(.form-error) {white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.55;margin-bottom:10px}
+.description-input {display:grid;min-width:0}
+.description-input textarea,.description-input::after {
+  grid-area:1/1;min-width:0;width:100%;box-sizing:border-box;font:400 15px/1.55 'DM Sans Variable',system-ui,sans-serif;
+  white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 12px;border:1px solid var(--line);border-radius:8px;
+}
+.description-input textarea {overflow:hidden;resize:none;background:var(--surface);color:var(--ink)}
+.description-input::after {content:attr(data-value) " ";visibility:hidden;min-height:44px}
+.entry-description button,.entry-description .form-error {margin-top:8px}
 .prose-editor,.readable,.source-editor {font-family:Georgia,'Times New Roman',serif;font-size:var(--body-size,19px);line-height:var(--body-spacing,1.8);color:var(--ink);overflow-wrap:anywhere}
 .prose-editor {outline:none;min-height:220px}
 .prose-editor p,.readable p {line-height:inherit;margin:0 0 .95em}
@@ -334,6 +345,7 @@ th {background:var(--panel);color:var(--accent)}
   .metric-row strong {font-size:24px}
 }
 @media print {
+  :root[data-theme=dark] {color-scheme:light;--paper:#fff;--ink:#000;--quiet:#454545;--line:#d5d5d5;--accent:#274a39}
   html,body,.app,.shell,.main-grid,.center,.workspace {display:block!important;overflow:visible!important;height:auto!important;background:white!important;color:black!important}
   .primary-nav,.topbar,.outline,.inspector,.export-panel,.workspace-heading,.notice {display:none!important}
   .workspace,.export-preview {border:0!important;padding:0!important}

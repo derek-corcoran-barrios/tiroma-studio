@@ -67,3 +67,53 @@ test('import naming rules and save a generated name as a proposal', async ({page
   await expect(page.getByRole('textbox',{name:'Document title'})).toHaveValue('Falara');
   await expect(page.getByText('Proposed idea',{exact:true})).toBeVisible();
 });
+
+test('show and edit an imported character description when the notes are empty', async ({page,request})=>{
+  const universeResponse=await request.post('/api/universes',{data:{title:'Character import test'}});
+  expect(universeResponse.ok()).toBeTruthy();
+  const project=await universeResponse.json();
+  const base='/api/universes/'+project.id;
+  const summary='Keeps the border records and carries a map inherited from her sister.';
+  const entryResponse=await request.post(base+'/nodes',{data:{
+    title:'Iona',kind:'entry',meta:{category:'Characters',summary,inkspine:{description:summary}},
+  }});
+  expect(entryResponse.ok()).toBeTruthy();
+  const entry=await entryResponse.json();
+  await page.addInitScript(key=>localStorage.setItem('tiroma:universe',JSON.stringify(key)),project.id);
+  await page.goto('/');
+  await page.getByRole('button',{name:'Characters',exact:true}).click();
+  await page.getByRole('button',{name:'Iona',exact:true}).dblclick();
+  const description=page.getByRole('textbox',{name:'Short description'});
+  await expect(description).toHaveValue(summary);
+  const updated=summary+' She now works at the east gate.';
+  await description.fill(updated);
+  const saved=page.waitForResponse(response=>response.url().endsWith('/nodes/'+entry.id)&&response.request().method()==='PATCH');
+  await description.blur();
+  expect((await saved).ok()).toBeTruthy();
+  await expect(page.getByText('Saved locally',{exact:true})).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button',{name:'Characters',exact:true}).click();
+  await page.getByRole('button',{name:'Iona',exact:true}).click();
+  await expect(description).toHaveValue(updated);
+  const notes=await (await request.get(base+'/nodes/'+entry.id+'/text')).json();
+  expect(notes.text).toBe('');
+});
+
+test('toggle Night mode from the top bar and restore the previous day theme', async ({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await page.getByRole('button',{name:'light',exact:true}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+
+  const toggle=page.getByRole('button',{name:'Night mode',exact:true});
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+});

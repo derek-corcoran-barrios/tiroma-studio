@@ -4,11 +4,11 @@ Tiróma Studio is a local-first writing and worldbuilding workspace for novels a
 
 ## Start Tiróma Studio
 
-Install Python 3.11 or later. The [v0.2.2 release](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/tag/v0.2.2) includes a Python package with the browser interface already built. Download the `.whl` file and install it in a virtual environment. For example, on Linux or macOS:
+Install Python 3.11 or later. The [v0.2.3 release](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/tag/v0.2.3) includes a Python package with the browser interface already built. Download the `.whl` file and install it in a virtual environment. For example, on Linux or macOS:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install ./tiroma_studio-0.2.2-py3-none-any.whl
+.venv/bin/python -m pip install ./tiroma_studio-0.2.3-py3-none-any.whl
 .venv/bin/python -m studio --open
 ```
 
@@ -67,6 +67,8 @@ Each universe has its own folder under the remote destination. The app uses an a
 Use `--mirror "/path/to/Google Drive/Tiróma Backups"` to copy completed archives to a folder managed by Drive for desktop. Keep the active library on a local disk. [Drive for desktop mirroring](https://support.google.com/drive/answer/13401938)
 
 ### Edit encyclopedia entries and change appearance
+
+The formatted editor and Reading mode show the encyclopedia name for each recognized `@tag`. Open the Markdown view to edit the tag itself.
 
 Open an entry to see its short description and its Markdown notes in the editor. Editing the description saves it when you leave the field. The moon button at the top switches to Night mode and returns to your previous Light or Parchment theme when you click it again.
 

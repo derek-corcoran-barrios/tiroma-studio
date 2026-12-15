@@ -20,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .drive import copy_backups, drive_status
 from .importing import MAX_BYTES, MAX_FILES, import_project, safe_path
-from .indexing import backlinks, mentions, search
+from .indexing import backlinks, mentions, reference_names, search
 from .naming import MAX_RULE_BYTES, MAX_RULE_FILES, NameRequest, generate, import_banks, options, read_bank
 from .publishing import FORMATS, convert, manuscript
 from .sample import seed
@@ -182,7 +182,8 @@ def create_app(root: Path | None = None, *, sample: bool = True, background: boo
 
     @app.get("/api/universes/{key}")
     def universe(key: str):
-        return library.load(key)
+        project = library.load(key)
+        return {**project, "reference_names": reference_names(project)}
 
     @app.patch("/api/universes/{key}")
     def rename_universe(key: str, data: Universe):
@@ -392,7 +393,7 @@ def create_app(root: Path | None = None, *, sample: bool = True, background: boo
                         target.write(block)
             source = path if len(files) == 1 and not paths else received
             project, messages = import_project(library, source, title)
-        return {"project": project, "messages": messages}
+        return {"project": {**project, "reference_names": reference_names(project)}, "messages": messages}
 
     @app.post("/api/universes/{key}/assets")
     def upload_asset(key: str, file: UploadFile = File()):

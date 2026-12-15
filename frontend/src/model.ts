@@ -1,7 +1,7 @@
 export type Meta = Record<string, any>;
 export type Item = {id:string; title:string; kind:string; parent:string|null; archived:boolean; created:string; updated:string; meta:Meta};
 export type Edge = {id:string; from:string; to:string; type:string; directed:boolean; start:number|null; end:number|null; book:string; culture:string};
-export type Project = {id:string; title:string; nodes:Record<string,Item>; order:Record<string,string[]>; relationships:Edge[]; categories:Record<string,string[]>};
+export type Project = {id:string; title:string; nodes:Record<string,Item>; order:Record<string,string[]>; relationships:Edge[]; categories:Record<string,string[]>; reference_names?:Record<string,string>};
 export type Summary = {id:string; title:string};
 export type Doc = {text:string; version:string};
 export type Revision = {id:string; date:string; label:string; version:string};

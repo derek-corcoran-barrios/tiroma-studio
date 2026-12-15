@@ -117,3 +117,44 @@ test('toggle Night mode from the top bar and restore the previous day theme', as
   await expect(toggle).toHaveAttribute('aria-pressed','false');
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
 });
+
+test('show imported character names in the editor and Reading mode while preserving tags', async ({page,request})=>{
+  const project=await (await request.post('/api/universes',{data:{title:'Character reference test'}})).json();
+  const base='/api/universes/'+project.id;
+  const person=await request.post(base+'/nodes',{data:{
+    title:'Iona',kind:'entry',meta:{category:'Characters',inkspine:{slug:'keeper'},aliases:[]},
+  }});
+  expect(person.ok()).toBeTruthy();
+  const source='At dawn @keeper arrived. Write to hello@keeper.example or ask @other. Literal: `@keeper`. Escaped: \\@keeper.';
+  const chapter=await (await request.post(base+'/nodes',{data:{
+    title:'The crossing',kind:'chapter',text:source,
+  }})).json();
+  await page.addInitScript(key=>localStorage.setItem('tiroma:universe',JSON.stringify(key)),project.id);
+  await page.goto('/');
+
+  const editor=page.getByRole('textbox',{name:'Rich text manuscript'});
+  const mention=editor.locator('[data-entry-reference="@keeper"]');
+  await expect(mention).toHaveText('Iona');
+  await expect(mention).toHaveCount(1);
+  await expect(editor).toContainText('hello@keeper.example');
+  await expect(editor.locator('code')).toHaveText('@keeper');
+
+  const reading=page.getByRole('button',{name:'Reading mode'});
+  await reading.click();
+  await expect(page.locator('.paper .readable')).toContainText('At dawn Iona arrived.');
+  await expect(page.locator('.paper .readable')).toContainText('Escaped: @keeper.');
+  await reading.click();
+  await expect(mention).toHaveText('Iona');
+
+  await editor.press('End');
+  await page.keyboard.insertText(' The ferry was waiting.');
+  await expect.poll(async ()=>{
+    const response=await request.get(base+'/nodes/'+chapter.id+'/text');
+    return (await response.json()).text;
+  }).toContain('The ferry was waiting.');
+  const saved=await (await request.get(base+'/nodes/'+chapter.id+'/text')).json();
+  expect(saved.text).toContain('At dawn @keeper arrived.');
+
+  await page.getByRole('button',{name:'Markdown',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Markdown manuscript'})).toHaveValue(saved.text);
+});

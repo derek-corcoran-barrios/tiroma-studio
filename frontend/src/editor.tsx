@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import DOMPurify from 'dompurify';
 import {marked} from 'marked';
+import {entryReference, renderReferenceMarkdown} from './entry-reference';
 import {api, ApiError, count, docPath, endpoint, remember, store, type Doc, type Item, type Project} from './model';
 
 export function IconButton({label, children, onClick, active=false, disabled=false, pressed}:{label:string; children:ReactNode; onClick:()=>void; active?:boolean; disabled?:boolean; pressed?:boolean}) {
@@ -133,7 +134,9 @@ function mediaPath(p:Project,item:Item|undefined, url:string) {
 
 export function previewHtml(p:Project, text:string, item?:Item) {
   const linked = text.replace(/\[\[([a-f0-9-]{36})(?:\|([^\]\n]+))?\]\]/g,(_a,id,label) => label || p.nodes[id]?.title || id);
-  const parsed = marked.parse(linked,{async:false});
+  const parsed = p.reference_names && linked.includes('@')
+    ? renderReferenceMarkdown(linked,p.reference_names)
+    : marked.parse(linked,{async:false});
   const container = document.createElement('template');
   container.innerHTML = DOMPurify.sanitize(parsed,{FORBID_TAGS:['style','iframe','video','audio','svg','form']});
   container.content.querySelectorAll('img').forEach(image => {
@@ -158,6 +161,8 @@ export function Writer({project,item,go,actions,focus,setFocus,context,toggleCon
   context:boolean; toggleContext:()=>void; onSaved:()=>void; onRename:(title:string)=>void;
   onDescribe:(summary:string)=>Promise<void>;
 }) {
+  const namesRef = useRef(project.reference_names ?? {});
+  namesRef.current = project.reference_names ?? {};
   const draft = useDraft(project,item,onSaved);
   const {doc} = draft;
   const [mode,setMode] = useState<'write'|'source'|'read'>(store('mode','write'));
@@ -195,7 +200,7 @@ export function Writer({project,item,go,actions,focus,setFocus,context,toggleCon
         const src = mediaPath(project,item,String(HTMLAttributes.src||''));
         return ['img',{...HTMLAttributes,src:src.startsWith('/api/universes/')?src:undefined}];
       },
-    }),Markdown],
+    }),entryReference(()=>namesRef.current),Markdown],
     content:'',
     editorProps:{attributes:{class:'prose-editor','aria-label':'Rich text manuscript'}},
     onUpdate:({editor}) => {

@@ -12,7 +12,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from .indexing import LINKS, names
+from .indexing import LINKS, reference_names
 from .storage import Library, StudioError, manuscript_nodes
 
 FORMATS = {
@@ -31,20 +31,6 @@ AT_REFERENCES = re.compile(
     r"|(?<![\w./@\\:%+-])@(?P<handle>[\w-]+)(?![\w-]|\.\w)",
     re.MULTILINE,
 )
-
-
-def export_handles(project: dict) -> dict[str, str]:
-    candidates: dict[str, dict[str, str]] = {}
-    for term, entries in names(project).items():
-        for entry in entries:
-            imported = entry["meta"].get("inkspine")
-            slug = imported.get("slug") if isinstance(imported, dict) else None
-            for label in (term, slug):
-                if isinstance(label, str):
-                    handle = re.sub(r"[^\w-]+", "-", unicodedata.normalize("NFC", label.casefold())).strip("-")
-                    if handle:
-                        candidates.setdefault(handle, {})[entry["id"]] = entry["title"]
-    return {handle: next(iter(matches.values())) for handle, matches in candidates.items() if len(matches) == 1}
 
 
 def render_export_mentions(text: str, handles: dict[str, str]) -> str:
@@ -80,7 +66,7 @@ def manuscript(library: Library, universe: str, selection: str | None, *, output
         toc.insert(0, chosen)
     title = chosen["title"] if chosen else project["title"]
     chapters = []
-    handles = export_handles(project)
+    handles = reference_names(project)
     for node in toc:
         if node is not chosen and node["meta"].get("include_in_export") is False:
             continue

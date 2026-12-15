@@ -2,6 +2,7 @@
 import json
 import re
 import sqlite3
+import unicodedata
 from contextlib import closing
 from pathlib import Path
 
@@ -18,6 +19,20 @@ def names(project: dict) -> dict[str, list[dict]]:
         for term in {label.strip().casefold() for label in [entry["title"], *entry["meta"].get("aliases", [])] if label.strip()}:
             terms.setdefault(term, []).append(entry)
     return terms
+
+
+def reference_names(project: dict) -> dict[str, str]:
+    candidates: dict[str, dict[str, str]] = {}
+    for term, entries in names(project).items():
+        for entry in entries:
+            imported = entry["meta"].get("inkspine")
+            slug = imported.get("slug") if isinstance(imported, dict) else None
+            for label in (term, slug):
+                if isinstance(label, str):
+                    handle = re.sub(r"[^\w-]+", "-", unicodedata.normalize("NFC", label.casefold())).strip("-")
+                    if handle:
+                        candidates.setdefault(handle, {})[entry["id"]] = entry["title"]
+    return {handle: next(iter(matches.values())) for handle, matches in candidates.items() if len(matches) == 1}
 
 
 def mentions(project: dict, text: str, terms: dict | None = None) -> list[dict]:

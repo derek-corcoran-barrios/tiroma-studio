@@ -367,3 +367,15 @@ th {background:var(--panel);color:var(--accent)}
   .naming-list li {gap:6px}
   .naming-list button {font-size:10px}
 }
+
+.top-actions {flex-shrink:0}
+.drive-trigger {color:var(--accent);background:var(--accent-soft);font-weight:650}
+.drive-form p {margin:0}
+.drive-target {display:flex;gap:10px;background:var(--panel);padding:13px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere;color:var(--accent)}
+.drive-target p {font-size:13px;color:var(--quiet)}
+.drive-form strong {overflow-wrap:anywhere}
+@media(max-width:760px) {
+  .top-actions kbd, .drive-trigger span {display:none}
+}
+.drive-receipt {display:grid;gap:5px;font-size:13px;overflow-wrap:anywhere}
+.drive-receipt p {margin:0}

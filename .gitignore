@@ -15,3 +15,11 @@ data/
 build/
 dist/
 *.egg-info/
+.gradle/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+*.conf

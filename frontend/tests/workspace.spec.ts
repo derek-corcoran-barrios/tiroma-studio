@@ -158,3 +158,53 @@ test('show imported character names in the editor and Reading mode while preserv
   await page.getByRole('button',{name:'Markdown',exact:true}).click();
   await expect(page.getByRole('textbox',{name:'Markdown manuscript'})).toHaveValue(saved.text);
 });
+
+test('the Drive menu offers a portable download and restores it as a separate copy',async ({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  await page.goto('/');
+  const cloud=page.getByRole('banner').getByRole('button',{name:'Sync with Google Drive'});
+  await cloud.click();
+  const dialog=page.getByRole('dialog',{name:'Sync with Google Drive'});
+  await expect(dialog).toContainText('Tiróma Studio Backups');
+  const received=page.waitForEvent('download');
+  await dialog.getByRole('button',{name:'Download backup'}).click();
+  const file=await received;
+  expect(file.suggestedFilename()).toMatch(/\.tiroma$/);
+  await dialog.getByRole('button',{name:'Import a backup'}).click();
+  const path=await file.path();
+  await page.getByRole('dialog').locator('input[type=file]').first().setInputFiles({
+    name:file.suggestedFilename(),mimeType:'application/zip',buffer:await (await import('node:fs/promises')).readFile(path!),
+  });
+  await page.getByRole('button',{name:'Import project',exact:true}).click();
+  await expect(page.locator('.universe-menu summary')).toContainText('(restored)');
+});
+
+test('Drive sign-in and upload are separate actions, failures do not report success',async({page})=>{
+  const drive={target:'',automatic:false,available:true,last_error:'',last_success:''};
+  let uploads=0;
+  await page.route('**/api/universes/*/backup',r=>r.fulfill({json:{drive,archives:[]}}));
+  await page.route('**/api/universes/*/drive/connect',r=>{
+    drive.target='Tiróma Studio Backups';
+    return r.fulfill({json:drive});
+  });
+  await page.route('**/api/universes/*/drive',r=>{
+    uploads++;
+    if(uploads===1)drive.last_error='Saved locally. Drive upload failed.';
+    else {drive.last_error='';drive.last_success=new Date().toISOString();}
+    return r.fulfill({json:drive});
+  });
+  await page.goto('/');
+  await page.getByRole('button',{name:'Sync with Google Drive'}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Connect Google Drive'}).click();
+  const upload=dialog.getByRole('button',{name:'Upload backup'});
+  await expect(upload).toBeEnabled();
+  expect(uploads).toBe(0);
+  await upload.click();
+  await expect(dialog.getByRole('alert')).toContainText('upload failed');
+  await expect(dialog).not.toContainText('Backup uploaded');
+  await upload.click();
+  await expect(dialog.getByRole('status')).toContainText('Backup uploaded');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  expect(uploads).toBe(2);
+});

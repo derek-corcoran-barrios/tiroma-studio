@@ -34,4 +34,8 @@ The manifest carries its own format version. The first SQLite migration lives in
 
 ## Scope of external communication
 
-The only optional project-data transfer is backup copying to a user-configured rclone remote or a local directory managed by a sync client. The app does not open a Google sign-in page, store OAuth credentials, or automatically connect to Drive. Remote images in the manuscript are blocked in the editor and reading mode. Authors can add images to their local project as attachments.
+Without a user action or startup destination, Studio works offline. Remote images in prose are blocked. On desktop, the manual connection uses rclone with the drive.file scope. Each connection has its own private configuration under the user's configuration directory, outside the universe and its portable backups. Studio records the upload result and available folder ID in its disposable cache. The manual operation creates a fresh archive under the universe lock before uploading that archive with an immutable destination and a checksum check. Drive failures leave the local archive intact.
+
+The optional startup destination uses an independently configured rclone remote. It copies archives for all universes while running. A startup mirror simply writes archive copies to the configured filesystem location.
+
+The [Android app](../android/README.md) calls the same Python routes inside the app, without listening on a network port. Users choose an external provider with the Android document picker when importing or saving a copy. A provider may finish its upload later. A restored copy always gets a new universe ID. The app has no automatic cross-device merge.

@@ -1,3 +1,4 @@
+import {android,localFetch,saveAndroid} from './mobile';
 export type Meta = Record<string, any>;
 export type Item = {id:string; title:string; kind:string; parent:string|null; archived:boolean; created:string; updated:string; meta:Meta};
 export type Edge = {id:string; from:string; to:string; type:string; directed:boolean; start:number|null; end:number|null; book:string; culture:string};
@@ -29,7 +30,7 @@ export class ApiError extends Error {
   }
 }
 export async function api<T = any>(path:string, method='GET', value?:unknown):Promise<T> {
-  const response = await fetch(path, {method, ...(value instanceof FormData ? {body:value} : value === undefined ? {} : {
+  const response = await localFetch(path, {method, ...(value instanceof FormData ? {body:value} : value === undefined ? {} : {
     headers:{'Content-Type':'application/json'}, body:JSON.stringify(value),
   })});
   const data = await response.json().catch(() => ({}));
@@ -37,11 +38,15 @@ export async function api<T = any>(path:string, method='GET', value?:unknown):Pr
   return data;
 }
 export async function download(path:string, settings:unknown, filename:string) {
-  const response = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(settings)});
+  const response = await localFetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(settings)});
   if (!response.ok) throw new ApiError(response.status, await response.json());
   saveBlob(await response.blob(), filename);
 }
 export function saveBlob(blob:Blob, filename:string) {
+  if(android){
+    void saveAndroid(blob,filename).catch(error=>alert(error.message));
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

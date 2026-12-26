@@ -2,13 +2,15 @@ import {useCallback,useEffect,useRef,useState,type ChangeEvent,type ReactNode} f
 import {createRoot} from 'react-dom/client';
 import {
   Archive, ArrowDownToLine, ArrowRight, BookOpen, CalendarRange, ChevronDown, ChevronRight, CircleCheck,
-  Copy, Feather, FileText, FileUp, FolderInput, Globe2, History, LayoutDashboard, LibraryBig, ListTree,
+  CloudUpload, Copy, Feather, FileText, FileUp, FolderInput, Globe2, History, LayoutDashboard, LibraryBig, ListTree,
   Map, Menu, Moon, MoreHorizontal, Network, PanelLeft, PanelRight, Plus, Search, Settings2, StickyNote, Sun, UsersRound, X,
 } from 'lucide-react';
 import '@fontsource-variable/dm-sans';
 import '@fontsource/fraunces/400.css';
 import '@fontsource/fraunces/500.css';
 import './style.css';
+import {android} from './mobile';
+import {DriveDialog} from './drive';
 import {Dialog,Dashboard,Empty,Inspector,MoveItem,NewItem,Outline,SearchDialog} from './components';
 import {IconButton,Writer} from './editor';
 import {api,count,endpoint,manuscriptKinds,ordered,remember,store,type Item,type Meta,type Project,type Summary} from './model';
@@ -49,7 +51,7 @@ function ImportDialog({onClose,onImport}:{onClose:()=>void;onImport:(project:Pro
       <div className="import-drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{
         e.preventDefault();if(!busy){setPicked(Array.from(e.dataTransfer.files));setFolder(false);}
       }}><FileUp size={26}/><strong>{picked.length===1?picked[0].name:picked.length?picked.length+' files selected':'Drop an archive or document'}</strong>
-        <div className="line"><button type="button" disabled={busy} onClick={()=>files.current?.click()}>Choose files</button><button type="button" disabled={busy} onClick={()=>directory.current?.click()}>Choose folder</button></div>
+        <div className="line"><button type="button" disabled={busy} onClick={()=>files.current?.click()}>Choose files</button>{!android&&<button type="button" disabled={busy} onClick={()=>directory.current?.click()}>Choose folder</button>}</div>
       </div>
       <label className="field">Universe name <input name="title" placeholder="Use the project’s name" maxLength={200}/></label>
       {error&&<p role="alert" className="form-error">{error}</p>}
@@ -70,6 +72,7 @@ function App(){
   const [mobileOutline,setMobileOutline]=useState(false);
   const [focus,setFocus]=useState(false);
   const [search,setSearch]=useState(false);
+  const [drive,setDrive]=useState(false);
   const [importing,setImporting]=useState(false);
   const [newUniverse,setNewUniverse]=useState(false);
   const [newItem,setNewItem]=useState<{kind:string;parent:string|null;category?:string}|null>(null);
@@ -212,7 +215,7 @@ function App(){
     case 'Relationships':content=<Relationships project={project} go={go} refresh={refresh}/>;break;
     case 'Revision':content=<RevisionWorkspace key={project.id+':'+selected+':'+revision} project={project} active={item||manuscript} initial={revision} go={go}/>;break;
     case 'Export':content=<ExportWorkspace project={project} active={item||manuscript}/>;break;
-    case 'Settings':content=<Settings key={project.id} project={project} theme={theme} onTheme={setTheme} openImport={()=>setImporting(true)} rename={async title=>{await api(endpoint(project),'PATCH',{title});await refresh();await list();}}/>;break;
+    case 'Settings':content=<Settings key={project.id} openDrive={()=>setDrive(true)} driveOpen={drive} project={project} theme={theme} onTheme={setTheme} openImport={()=>setImporting(true)} rename={async title=>{await api(endpoint(project),'PATCH',{title});await refresh();await list();}}/>;break;
   }
   return <div className={'app '+(focus?'is-focus ':'')+(!outlineVisible?'hide-outline ':'')+(sidebar?'nav-open ':'')+(mobileOutline?'mobile-outline ':'')+(mobileContext?'context-open ':'')+(inWriter&&(context||mobileContext)?'has-context':'')}>
     <aside className="primary-nav">
@@ -236,6 +239,7 @@ function App(){
           </details>
         </div>
         <div className="top-actions">
+          {project&&<button className="drive-trigger" title="Sync with Google Drive" aria-label="Sync with Google Drive" onClick={()=>setDrive(true)}><CloudUpload size={16}/><span>Drive</span></button>}
           <IconButton label="Night mode" active={theme==='dark'} pressed={theme==='dark'} onClick={toggleNightMode}>
             {theme==='dark'?<Sun/>:<Moon/>}
           </IconButton>
@@ -259,6 +263,7 @@ function App(){
     </div>
     {sidebar&&<button className="mobile-backdrop" aria-label="Close navigation" onClick={()=>setSidebar(false)}/>}
     {search&&project&&<SearchDialog project={project} onClose={()=>setSearch(false)} go={go}/>}
+    {drive&&project&&<DriveDialog project={project} close={()=>setDrive(false)} openImport={()=>setImporting(true)}/>}
     {importing&&<ImportDialog onClose={()=>setImporting(false)} onImport={openProject}/>}
     {newUniverse&&<Dialog title="New universe" onClose={()=>setNewUniverse(false)}><form className="form" onSubmit={async e=>{
       e.preventDefault();const title=new FormData(e.currentTarget).get('title');

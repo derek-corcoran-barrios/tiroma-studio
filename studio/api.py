@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .drive import copy_backups, drive_status
+from .drive import connect_drive, copy_backups, disconnect_drive, drive_status, sync_now
 from .importing import MAX_BYTES, MAX_FILES, import_project, safe_path
 from .indexing import backlinks, mentions, reference_names, search
 from .naming import MAX_RULE_BYTES, MAX_RULE_FILES, NameRequest, generate, import_banks, options, read_bank
@@ -342,7 +342,7 @@ def create_app(root: Path | None = None, *, sample: bool = True, background: boo
     @app.get("/api/universes/{key}/backup")
     def backups(key: str):
         files = library.backups_for(key)
-        return {"root": str(library.root), "mirror": os.getenv("TIROMA_BACKUP_MIRROR", ""),
+        return {"root": str(library.root), "backup_folder": str(library.backups / key), "mirror": os.getenv("TIROMA_BACKUP_MIRROR", ""),
                 "drive": drive_status(library, key), "archives": files}
 
     @app.post("/api/universes/{key}/backup")
@@ -355,10 +355,17 @@ def create_app(root: Path | None = None, *, sample: bool = True, background: boo
             return {"name": file.name, "mirror_error": True}
         return {"name": file.name}
 
+    @app.post("/api/universes/{key}/drive/connect")
+    def sign_in(key: str):
+        return connect_drive(library, key)
+
+    @app.delete("/api/universes/{key}/drive")
+    def sign_out(key: str):
+        return disconnect_drive(library, key)
+
     @app.post("/api/universes/{key}/drive")
     def push_drive(key: str):
-        library.load(key)
-        return copy_backups(library, key, force=True)
+        return sync_now(library, key)
 
     @app.get("/api/universes/{key}/backup/{name}")
     def retrieve_backup(key: str, name: str):

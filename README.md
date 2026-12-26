@@ -2,13 +2,21 @@
 
 Tiróma Studio is a local-first writing and worldbuilding workspace for novels and series. It keeps prose in plain UTF-8 Markdown and project metadata in JSON. The app opens in a browser and runs on your computer. Writing, editing, import, and local backups work without an account.
 
+**[User manual](docs/manual.md)** · [Android APK](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/download/v0.3.0/Tiroma-Studio-0.3.0.apk) · [Desktop installer](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/download/v0.3.0/tiroma_studio-0.3.0-py3-none-any.whl) · [Find your files](docs/manual.md#find-your-files)
+
 ## Start Tiróma Studio
 
-Install Python 3.11 or later. The [v0.2.3 release](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/tag/v0.2.3) includes a Python package with the browser interface already built. Download the `.whl` file and install it in a virtual environment. For example, on Linux or macOS:
+### Android
+
+Download the signed APK from the release above and open it on a 64-bit Android 8+ device with an updated WebView. The app works offline with its own library. Open **Import → Choose files** to load a .tiroma backup from Drive or Downloads. See the [illustrated transfer guide](docs/manual.md#move-between-devices) and [Android build instructions](android/README.md).
+
+### Desktop
+
+Install Python 3.11 or later. The [v0.3.0 release](https://github.com/derek-corcoran-barrios/tiroma-studio/releases/tag/v0.3.0) includes a Python package with the browser interface already built. Download the `.whl` file and install it in a virtual environment. For example, on Linux or macOS:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install ./tiroma_studio-0.2.3-py3-none-any.whl
+.venv/bin/python -m pip install ./tiroma_studio-0.3.0-py3-none-any.whl
 .venv/bin/python -m studio --open
 ```
 
@@ -52,19 +60,17 @@ For a local folder that your browser’s folder picker cannot include in full, u
 
 ### Back up to Google Drive
 
-The app creates dated `.tiroma` archives as you work. **Settings → Back up now** makes an immediate archive. Each archive contains Markdown, JSON, original imports, attachments, and Tiróma snapshots. A second device can download an archive and open it with **Import**.
+Wait for **Saved locally**. Use the **Drive** cloud button in the top bar or **Settings → Sync with Google Drive**.
 
-**Linux, macOS, and Windows with rclone**
+- **Desktop**. Install [rclone](https://rclone.org/install/) if needed, choose **Connect Google Drive**, sign in and click **Upload backup**. The manual button saves a fresh archive for the current universe in **My Drive → Tiróma Studio Backups**. Settings shows the local path, the last successful upload and a folder link when available.
+- **Android**. Tap **Save to Drive or device**, then choose the account and folder in the Android file picker. You can save in Downloads and upload later.
+- **Without a connected account**. Choose **Download backup** on desktop. Move that file to your chosen Drive folder or another device.
 
-1. Install [rclone](https://rclone.org/install/) and run `rclone config`. Add a Google Drive remote named `gdrive` and sign in. Consult the Google Drive guide for creating a client ID and choosing a scope.
-2. Launch Tiróma Studio with `--drive "gdrive:Tiróma Backups"`. An example on Linux or macOS is `.venv/bin/python -m studio --drive "gdrive:Tiróma Backups"`.
-3. Create a backup in **Settings**, then click **Copy backups to Google Drive** to test the connection. Settings shows the most recent successful copy or an error. Future archives are copied in the background while Tiróma Studio is running.
+Studio keeps dated copies. To continue elsewhere, import the latest .tiroma archive as a separate universe. Edits made independently on two devices require manual comparison. See [backup, restore and troubleshooting](docs/manual.md#back-up-to-google-drive).
 
-Each universe has its own folder under the remote destination. The app uses an append-only archive copy. Opening the same live universe across devices still requires exchanging copies deliberately. Local drafts, database caches, and Drive credentials are kept outside the backup transport. [rclone Google Drive setup](https://rclone.org/drive/)
+### Automatic desktop copies
 
-**With a local Google Drive folder on macOS or Windows**
-
-Use `--mirror "/path/to/Google Drive/Tiróma Backups"` to copy completed archives to a folder managed by Drive for desktop. Keep the active library on a local disk. [Drive for desktop mirroring](https://support.google.com/drive/answer/13401938)
+For automatic copying, configure a [Google Drive remote in rclone](https://rclone.org/drive/) and start Studio with `--drive "gdrive:Tiróma Backups"`, substituting your remote name. This startup option takes priority over manual connections. It copies existing and future local archives for **every universe** into separate folders under the chosen destination. To stop automatic copying, restart without that option. On a computer with an existing Drive sync folder, you can also use `--mirror "/path/to/Google Drive/Tiróma Backups"`. Keep the live library on a local disk.
 
 ### Edit encyclopedia entries and change appearance
 

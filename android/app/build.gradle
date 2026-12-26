@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'org.tiroma.studio'
+    compileSdk 35
+    buildFeatures { buildConfig true }
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'org.tiroma.studio'
+        minSdk 26
+        targetSdk 35
+        versionCode 30
+        versionName '0.3.0'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+    }
+}
+
+// Whitelist only application resources. The checkout may also contain private libraries.
+def bundle = tasks.register('bundleStudio', Sync) {
+    from('../..') {
+        include 'studio/*.py', 'studio/migrations/*.sql', 'studio/web/**', 'LICENSE'
+    }
+    into layout.buildDirectory.dir('studio')
+    doFirst {
+        if (!file('../../studio/web/index.html').exists()) throw new GradleException('Build the frontend first.')
+    }
+}
+chaquopy {
+    defaultConfig {
+        version = '3.12'
+        pip {
+            options '--extra-index-url', 'https://pypi.flet.dev'
+            install 'fastapi==0.128.0'
+            install 'pydantic==2.11.10'
+            install 'filelock==3.20.3'
+            install 'python-multipart==0.0.22'
+            install 'httpx==0.28.1'
+        }
+        extractPackages 'studio'
+    }
+    sourceSets {
+        main { srcDir layout.buildDirectory.dir('studio') }
+    }
+}
+tasks.configureEach { task ->
+    if (task.name.startsWith('merge') && task.name.endsWith('PythonSources')) {
+        task.dependsOn bundle
+    }
+}

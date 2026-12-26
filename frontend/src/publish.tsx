@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
-import {Archive, ArrowDownToLine, Clock, DatabaseBackup, Download, FileUp, Printer, RotateCcw, ShieldCheck} from 'lucide-react';
+import {Archive, ArrowDownToLine, Clock, CloudUpload, DatabaseBackup, Download, FileUp, Printer, RotateCcw, ShieldCheck} from 'lucide-react';
 import {Empty} from './components';
+import {android} from './mobile';
+import {DriveReceipt,saveArchive,type BackupInfo} from './drive';
 import {Readable} from './editor';
 import {Workspace} from './workspaces';
 import {api,count,docPath,download,endpoint,manuscriptKinds,ordered,saveBlob,type Doc,type Item,type Project,type Revision} from './model';
@@ -107,7 +109,7 @@ export function ExportWorkspace({project,active}:{project:Project;active?:Item})
     }
     return()=>{isCurrent=false;};
   },[project.id,selection]);
-  return <Workspace title="Export" action={<button onClick={()=>window.print()}><Printer size={16}/> Print preview</button>}>
+  return <Workspace title="Export" action={<button onClick={()=>android?android.print():window.print()}><Printer size={16}/> Print preview</button>}>
     <div className="export-layout">
       <form className="surface form export-panel" onSubmit={async e=>{
         e.preventDefault();setError('');setBusy(true);
@@ -124,7 +126,7 @@ export function ExportWorkspace({project,active}:{project:Project;active?:Item})
         <label className="field">Title<input value={title} placeholder={preview?.title} onChange={e=>setTitle(e.target.value)}/></label>
         <label className="field">Author<input value={author} onChange={e=>setAuthor(e.target.value)}/></label>
         {selection!=='encyclopedia'&&<><label className="field">Format<select value={format} onChange={e=>setFormat(e.target.value)}>
-          <option value="md">Markdown</option><option value="html">HTML</option><option value="docx">Word (.docx)</option><option value="epub">EPUB</option><option value="pdf">PDF</option>
+          <option value="md">Markdown</option>{!android&&<><option value="html">HTML</option><option value="docx">Word (.docx)</option><option value="epub">EPUB</option><option value="pdf">PDF</option></>}
         </select></label>
         <label className="field">Page size<select value={paper} onChange={e=>setPaper(e.target.value)}><option value="a4">A4</option><option value="letter">US Letter</option></select></label>
         <label className="line"><input type="checkbox" checked={toc} onChange={e=>setToc(e.target.checked)}/>Include table of contents</label></>}
@@ -136,32 +138,31 @@ export function ExportWorkspace({project,active}:{project:Project;active?:Item})
   </Workspace>;
 }
 
-type BackupInfo = {root:string;mirror:string;drive:{target:string;last_success:string|null;last_error:string|null};archives:{name:string;size:number;modified:number}[]};
-export function Settings({project,theme,onTheme,openImport,rename}:{project:Project;theme:string;onTheme:(value:string)=>void;openImport:()=>void;rename:(title:string)=>Promise<void>}) {
+export function Settings({project,theme,onTheme,openImport,rename,openDrive,driveOpen}:{openDrive:()=>void;driveOpen:boolean;project:Project;theme:string;onTheme:(value:string)=>void;openImport:()=>void;rename:(title:string)=>Promise<void>}) {
   const [backup,setBackup]=useState<BackupInfo|null>(null);
   const [title,setTitle]=useState(project.title);
   const [status,setStatus]=useState('');
   const [busy,setBusy]=useState(false);
   const path=endpoint(project,'/backup');
-  useEffect(()=>{void api<BackupInfo>(path).then(setBackup).catch(e=>setStatus(e.message));},[path]);
+  useEffect(()=>{if(!driveOpen)void api<BackupInfo>(path).then(setBackup).catch(e=>setStatus(e.message));},[path,driveOpen]);
   return <Workspace title="Settings"><div className="settings-grid">
     <article className="surface form"><h2>Appearance</h2><div className="theme-picker">{['parchment','light','dark'].map(x=><button className={'theme-option '+x+(theme===x?' selected':'')} onClick={()=>onTheme(x)} aria-pressed={theme===x} key={x}><span aria-hidden="true">Aa</span>{x==='dark'?'Night':x}</button>)}</div></article>
     <article className="surface form"><h2>Universe</h2><form className="line" onSubmit={async e=>{e.preventDefault();try{await rename(title);setStatus('Universe name saved.');}catch(e){setStatus((e as Error).message);}}}>
       <input value={title} onChange={e=>setTitle(e.target.value)} aria-label="Universe name" required maxLength={200}/><button>Save name</button></form>
       <button onClick={openImport}><FileUp size={16}/> Import or restore a universe</button></article>
-    <article className="surface form"><h2><ShieldCheck size={19}/> Local storage and backups</h2>{backup&&<><p>Your manuscript and worldbuilding files live in <code>{backup.root}</code>.</p>
-      <p>{backup.mirror?'Backup mirror: '+backup.mirror:backup.drive.target?'Google Drive destination: '+backup.drive.target:'Optional Google Drive backups can be configured at startup.'}</p>
+    <article className="surface form"><h2><ShieldCheck size={19}/> Local storage and backups</h2>{backup&&<>{android?<p>Projects and local backups are stored inside Studio. Save a copy to Drive or Downloads before uninstalling.</p>:<>
+      <p>Library folder<br/><code>{backup.root}</code></p>
+      <p>Local backups for this universe<br/><code>{backup.backup_folder}</code></p>
+      {backup.mirror&&<p>Backup mirror · <code>{backup.mirror}</code></p>}
+      {backup.drive.target&&<p>Google Drive · {backup.drive.automatic?backup.drive.target:'My Drive → '+backup.drive.target}</p>}
+      <DriveReceipt drive={backup.drive}/>
+      {backup.drive.last_error&&<p className="form-error">{backup.drive.last_error}</p>}</>}
+      <div className="line"><button onClick={openDrive}><CloudUpload size={17}/>Sync with Google Drive</button>
       <button className="primary" disabled={busy} onClick={async()=>{setBusy(true);try{
         const result=await api<{mirror_error?:boolean}>(path,'POST');setBackup(await api(path));setStatus(result.mirror_error?'Backup created locally. The mirror could not be reached.':'Backup created.');
       }catch(error){setStatus((error as Error).message);}finally{setBusy(false);}}}><DatabaseBackup size={17}/> {busy?'Backing up…':'Back up now'}</button>
-      {backup.drive.target&&<>
-        {backup.drive.last_success&&<p>Last Drive copy {new Date(backup.drive.last_success).toLocaleString()}</p>}
-        {backup.drive.last_error&&<p className="form-error">{backup.drive.last_error}</p>}
-        <button disabled={busy||!backup.archives.length} onClick={async()=>{setBusy(true);try{
-          await api(endpoint(project,'/drive'),'POST');setBackup(await api(path));
-        }catch(error){setStatus((error as Error).message);}finally{setBusy(false);}}}>Copy backups to Google Drive</button>
-      </>}
-      {backup.archives.map(file=><a className="backup-row" key={file.name} href={path+'/'+file.name} download><Clock size={15}/>{new Date(file.modified*1000).toLocaleString()}<span>{Math.max(1,Math.round(file.size/1024))} KB</span><ArrowDownToLine size={15}/></a>)}</>}
+      </div>
+      {backup.archives.map(file=><a className="backup-row" key={file.name} href={path+'/'+file.name} download onClick={e=>{if(android){e.preventDefault();void saveArchive(project,file.name).catch(error=>setStatus(error.message));}}}><Clock size={15}/>{new Date(file.modified*1000).toLocaleString()}<span>{Math.max(1,Math.round(file.size/1024))} KB</span><ArrowDownToLine size={15}/></a>)}</>}
       {status&&<p role="status">{status}</p>}</article>
   </div></Workspace>;
 }

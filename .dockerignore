@@ -10,3 +10,8 @@ data
 *.inkspine
 *.tiroma
 .env
+android
+*.jks
+*.keystore
+*.p12
+*.conf
